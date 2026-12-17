@@ -1,0 +1,38 @@
+{
+  "provincia": {
+    "cpro": "11",
+    "nombre": "Cádiz",
+    "municipios": 45,
+    "pobTotal": 1262495,
+    "pobMedia": 28055,
+    "varPob": 0.4,
+    "renta": 13076,
+    "edadMedia": 43.2,
+    "vivPrincipalesPct": 74.1,
+    "tasaParo": 22.9,
+    "densidad": 169.7,
+    "anioPob": 2026,
+    "anioRenta": 2024,
+    "anioVivienda": 2011,
+    "anioParo": 2025
+  },
+  "espana": {
+    "pobMedia": 5980,
+    "varPob": 0.9,
+    "renta": 14790,
+    "edadMedia": 44.3,
+    "vivPrincipalesPct": 71.5,
+    "tasaParo": 11.3,
+    "densidad": 96.2
+  },
+  "fuentes": [
+    "INE — Cifras Oficiales de Población (tabla 2864, hasta 2026)",
+    "INE — Atlas de Distribución de Renta de los Hogares (tablas 30944 y 30952, 2024)",
+    "INE — Estadística del Padrón Continuo por sexo y edad (tabla 33740)",
+    "INE — Censo de Viviendas por municipio (tabla 3456, 2011)",
+    "IECA — Sistema de Información Multiterritorial de Andalucía (SIMA, 2024–2025)",
+    "Eurostat GISCO — LAU 2024 (1:1M) para geometrías municipales"
+  ],
+  "actualizado": "2026-12-17",
+  "modoDatos": "ine-real"
+}

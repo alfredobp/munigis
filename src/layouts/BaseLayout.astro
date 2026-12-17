@@ -1,0 +1,282 @@
+---
+import '../styles/global.css';
+import { compararUrl, withBase } from '../lib/url';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'Portal estadístico municipal de la provincia de Cádiz con datos oficiales del INE y Eurostat GISCO.',
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL;
+const homeHref = withBase('', base);
+const compareHref = compararUrl('11032', '11027', base);
+const indexJsonUrl = withBase('data/index-municipios.json', base);
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-surface text-slate-900">
+    <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <a href={homeHref} class="flex shrink-0 items-center gap-2.5 group">
+          <span
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs transition group-hover:bg-brand-dark"
+          >
+            DM
+          </span>
+          <div class="leading-tight">
+            <span class="block text-sm font-bold tracking-tight text-slate-900">DataMuni</span>
+            <span class="block text-[11px] font-medium text-slate-500">Provincia de Cádiz</span>
+          </div>
+        </a>
+
+        <div
+          class="relative flex-1 max-w-md"
+          id="global-search-root"
+          data-index-url={indexJsonUrl}
+          data-base-url={base}
+        >
+          <label for="global-search-input" class="sr-only">Buscar municipio de Cádiz</label>
+          <div class="relative">
+            <svg
+              class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <input
+              id="global-search-input"
+              type="search"
+              autocomplete="off"
+              placeholder="Buscar municipio o código INE (ej. Sanlúcar, 11032)..."
+              class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15"
+            />
+          </div>
+          <ul
+            id="global-search-results"
+            role="listbox"
+            class="hidden absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg z-50"
+          ></ul>
+        </div>
+
+        <nav class="flex shrink-0 items-center gap-2">
+          <a
+            href={compareHref}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand sm:text-sm"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                d="M2.25 4.75A.75.75 0 0 1 3 4h14a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm0 10.5a.75.75 0 0 1 .75-.75h14a.75.75 0 0 1 0 1.5H3a.75.75 0 0 1-.75-.75Zm4-5.25a.75.75 0 0 1 .75-.75h10a.75.75 0 0 1 0 1.5H7a.75.75 0 0 1-.75-.75Z"
+              />
+            </svg>
+            <span class="hidden sm:inline">Comparar municipios</span>
+            <span class="sm:hidden">Comparar</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <slot />
+    </main>
+
+    <footer class="mt-12 border-t border-slate-200 bg-white">
+      <div
+        class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+      >
+        <p>
+          <strong class="font-semibold text-slate-700">DataMuni · Cádiz</strong> — Portal estático de
+          datos abiertos municipales.
+        </p>
+        <p>
+          Fuentes oficiales:
+          <a
+            href="https://www.ine.es/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline hover:text-brand"
+          >
+            INE (España)
+          </a>
+          ·
+          <a
+            href="https://www.juntadeandalucia.es/institutodeestadisticaycartografia/sima/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline hover:text-brand"
+          >
+            IECA (SIMA)
+          </a>
+          · Geometrías:
+          <a
+            href="https://ec.europa.eu/eurostat/web/gisco"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="underline hover:text-brand"
+          >
+            Eurostat GISCO (LAU 2024)
+          </a>
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      interface IndexItem {
+        cod: string;
+        nombre: string;
+        pob: number;
+        rankPob: number;
+      }
+
+      const root = document.getElementById('global-search-root');
+      const input = document.getElementById('global-search-input') as HTMLInputElement | null;
+      const list = document.getElementById('global-search-results');
+
+      if (root && input && list) {
+        const rootEl = root;
+        const inputEl = input;
+        const listEl = list;
+        const indexUrl = rootEl.dataset.indexUrl || '/data/index-municipios.json';
+        const baseUrl = rootEl.dataset.baseUrl || '/';
+        const normBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+
+        let items: IndexItem[] | null = null;
+        let activeIdx = -1;
+        let currentMatches: IndexItem[] = [];
+        const intFmt = new Intl.NumberFormat('es-ES');
+
+        const normalize = (s: string) =>
+          s
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+        async function ensureIndex(): Promise<IndexItem[]> {
+          if (items) return items;
+          const res = await fetch(indexUrl);
+          items = (await res.json()) as IndexItem[];
+          return items;
+        }
+
+        function scoreMatch(item: IndexItem, q: string): number {
+          const name = normalize(item.nombre);
+          if (item.cod === q) return 1000;
+          if (item.cod.startsWith(q)) return 900;
+          if (name.startsWith(q)) return 800 - item.rankPob;
+          if (name.includes(q)) return 500 - item.rankPob;
+          // Fuzzy subsequence check
+          let qi = 0;
+          for (let i = 0; i < name.length && qi < q.length; i++) {
+            if (name[i] === q[qi]) qi++;
+          }
+          return qi === q.length ? 200 - item.rankPob : 0;
+        }
+
+        function renderList() {
+          if (!currentMatches.length) {
+            listEl.innerHTML =
+              '<li class="px-3.5 py-2.5 text-xs text-slate-500">No se encontraron municipios en Cádiz.</li>';
+            listEl.classList.remove('hidden');
+            return;
+          }
+
+          listEl.innerHTML = currentMatches
+            .map(
+              (m, i) => `
+              <li>
+                <a
+                  href="${normBase}municipio/${m.cod}/"
+                  class="flex items-center justify-between px-3.5 py-2 text-sm transition ${
+                    i === activeIdx ? 'bg-blue-50 text-brand' : 'text-slate-700 hover:bg-slate-50'
+                  }"
+                >
+                  <div>
+                    <span class="font-medium">${m.nombre}</span>
+                    <span class="ml-2 text-xs text-slate-400 tabular-nums">${m.cod}</span>
+                  </div>
+                  <span class="text-xs text-slate-500 tabular-nums">${intFmt.format(m.pob)} hab.</span>
+                </a>
+              </li>`
+            )
+            .join('');
+          listEl.classList.remove('hidden');
+        }
+
+        async function updateResults() {
+          const data = await ensureIndex();
+          const q = normalize(inputEl.value);
+          if (!q) {
+            currentMatches = data.slice(0, 8);
+          } else {
+            currentMatches = data
+              .map((item) => ({ item, score: scoreMatch(item, q) }))
+              .filter((x) => x.score > 0)
+              .sort((a, b) => b.score - a.score)
+              .slice(0, 10)
+              .map((x) => x.item);
+          }
+          activeIdx = currentMatches.length ? 0 : -1;
+          renderList();
+        }
+
+        inputEl.addEventListener('focus', () => {
+          updateResults().catch(() => {});
+        });
+        inputEl.addEventListener('input', () => {
+          updateResults().catch(() => {});
+        });
+
+        inputEl.addEventListener('keydown', (e) => {
+          if (listEl.classList.contains('hidden')) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            activeIdx = Math.min(currentMatches.length - 1, activeIdx + 1);
+            renderList();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            activeIdx = Math.max(0, activeIdx - 1);
+            renderList();
+          } else if (e.key === 'Enter' && activeIdx >= 0 && currentMatches[activeIdx]) {
+            e.preventDefault();
+            window.location.href = `${normBase}municipio/${currentMatches[activeIdx].cod}/`;
+          } else if (e.key === 'Escape') {
+            listEl.classList.add('hidden');
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!rootEl.contains(e.target as Node)) {
+            listEl.classList.add('hidden');
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

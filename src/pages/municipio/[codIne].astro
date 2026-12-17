@@ -1,0 +1,1190 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  loadIndexMunicipios,
+  loadMediasReferencia,
+  loadProvinciaCadiz,
+} from '../../lib/data';
+import {
+  formatDec1,
+  formatDelta,
+  formatEur,
+  formatInt,
+  formatSignedPct,
+} from '../../lib/format';
+import { calcularMunicipiosGemelos, generarClavesAutomaticas } from '../../lib/insights';
+import { compararUrl, municipioUrl, withBase } from '../../lib/url';
+import type { MunicipioDetalle } from '../../lib/types';
+
+export function getStaticPaths() {
+  const provincia = loadProvinciaCadiz();
+  return Object.values(provincia).map((muni) => ({
+    params: { codIne: muni.cod },
+    props: { muni },
+  }));
+}
+
+interface Props {
+  muni: MunicipioDetalle;
+}
+
+const { muni } = Astro.props;
+const indice = loadIndexMunicipios();
+const medias = loadMediasReferencia();
+
+const claves = generarClavesAutomaticas(muni, medias);
+const gemelos = calcularMunicipiosGemelos(muni, indice, 3);
+const rivalSugerido = gemelos[0]?.municipio.cod ?? (muni.cod === '11032' ? '11027' : '11032');
+
+const deltaRentaProv = formatDelta(muni.renta, medias.provincia.renta, 'eur');
+const deltaEdadProv = formatDelta(muni.edadMedia, medias.provincia.edadMedia, 'anios');
+const diffParoVal =
+  muni.tasaParo !== null && medias.provincia.tasaParo !== null
+    ? muni.tasaParo - medias.provincia.tasaParo
+    : null;
+const deltaParoText =
+  diffParoVal !== null
+    ? `${diffParoVal > 0 ? '+' : ''}${formatDec1(diffParoVal, ' pp')}`
+    : 'Sin ref.';
+const deltaParoTone =
+  diffParoVal === null
+    ? 'neutral'
+    : diffParoVal < -0.5
+      ? 'positive'
+      : diffParoVal > 0.5
+        ? 'negative'
+        : 'neutral';
+
+// Barras de progreso proporcionales para las 4 tarjetas KPI
+const maxPobProv = Math.max(...indice.map((m) => m.pob), 1);
+const barPobPct = Math.max(
+  8,
+  Math.min(100, Math.round((Math.log10(Math.max(muni.pob, 10)) / Math.log10(maxPobProv)) * 100))
+);
+const rentaSobreNacPct =
+  muni.renta && medias.espana.renta ? Math.round((muni.renta / medias.espana.renta) * 100) : null;
+const barRentaPct = rentaSobreNacPct ? Math.max(10, Math.min(100, rentaSobreNacPct)) : 0;
+const barParoPct = muni.tasaParo
+  ? Math.max(8, Math.min(100, Math.round((muni.tasaParo / 35) * 100)))
+  : 0;
+const barEdadPct = muni.edadMedia
+  ? Math.max(15, Math.min(100, Math.round((muni.edadMedia / 60) * 100)))
+  : 0;
+
+// Datos ampliados IECA SIMA
+const ieca = muni.ieca;
+const saldoVegetativo =
+  ieca?.nacimientos != null && ieca?.defunciones != null
+    ? ieca.nacimientos - ieca.defunciones
+    : null;
+const saldoMigratorio =
+  ieca?.inmigraciones != null && ieca?.emigraciones != null
+    ? ieca.inmigraciones - ieca.emigraciones
+    : null;
+const totalTransacciones =
+  ieca?.transaccionesNueva != null || ieca?.transaccionesSegundaMano != null
+    ? (ieca?.transaccionesNueva ?? 0) + (ieca?.transaccionesSegundaMano ?? 0)
+    : null;
+
+// Variación acumulada de la serie de población
+const seriePob = muni.seriePoblacion;
+const anioIni = seriePob[0]?.anio ?? 2017;
+const anioFin = seriePob[seriePob.length - 1]?.anio ?? medias.provincia.anioPob;
+const varAcumPob =
+  seriePob.length >= 2 && seriePob[0].total > 0
+    ? ((seriePob[seriePob.length - 1].total - seriePob[0].total) / seriePob[0].total) * 100
+    : null;
+
+// Agrupación de pirámide en 6 grandes tramos limpios
+const sumBuckets = (labels: string[]) => {
+  let hombres = 0;
+  let mujeres = 0;
+  for (const row of muni.piramide) {
+    if (labels.includes(row.grupo)) {
+      hombres += row.hombres;
+      mujeres += row.mujeres;
+    }
+  }
+  return { hombres, mujeres };
+};
+
+const piramideAgrupada = [
+  { grupo: '0-14', ...sumBuckets(['0-4', '5-9', '10-14']) },
+  { grupo: '15-29', ...sumBuckets(['15-19', '20-24', '25-29']) },
+  { grupo: '30-44', ...sumBuckets(['30-34', '35-39', '40-44']) },
+  { grupo: '45-64', ...sumBuckets(['45-49', '50-54', '55-59', '60-64']) },
+  { grupo: '65-79', ...sumBuckets(['65-69', '70-74', '75-79']) },
+  { grupo: '80+', ...sumBuckets(['80-84', '85+']) },
+];
+
+const totalPirH = piramideAgrupada.reduce((a, b) => a + b.hombres, 0);
+const totalPirM = piramideAgrupada.reduce((a, b) => a + b.mujeres, 0);
+const totalPir = totalPirH + totalPirM || 1;
+const pctHombres = (totalPirH / totalPir) * 100;
+const pctMujeres = (totalPirM / totalPir) * 100;
+
+const viv = muni.viviendas;
+const vivPrincPct = viv && viv.totales > 0 ? (viv.principales / viv.totales) * 100 : null;
+const vivSecPct = viv && viv.totales > 0 ? (viv.secundarias / viv.totales) * 100 : null;
+const vivVacPct = viv && viv.totales > 0 ? (viv.vacias / viv.totales) * 100 : null;
+
+const base = import.meta.env.BASE_URL;
+const geoUrl = withBase('data/cadiz-municipios.geojson', base);
+const indexUrl = withBase('data/index-municipios.json', base);
+
+const chartPayload = {
+  cod: muni.cod,
+  nombre: muni.nombre,
+  seriePoblacion: muni.seriePoblacion,
+  serieRenta: muni.serieRenta,
+  piramideAgrupada: piramideAgrupada.map((g) => ({
+    grupo: g.grupo,
+    hPct: Math.round((g.hombres / totalPir) * 1000) / 10,
+    mPct: Math.round((g.mujeres / totalPir) * 1000) / 10,
+    hombres: g.hombres,
+    mujeres: g.mujeres,
+  })),
+  viviendas: muni.viviendas,
+  sectoresTop: ieca?.sectoresTop ?? [],
+  geoUrl,
+  indexUrl,
+  baseUrl: base,
+};
+---
+
+<BaseLayout
+  title={`${muni.nombre} (${muni.cod}) | DataMuni Cádiz`}
+  description={`Datos oficiales del INE e IECA (SIMA) para ${muni.nombre} (Cádiz): ${formatInt(muni.pob)} habitantes, renta media ${formatEur(muni.renta)}, paro ${formatDec1(muni.tasaParo, '%')}.`}
+>
+  <!-- Breadcrumb + Hero editorial -->
+  <section class="pb-5">
+    <nav aria-label="Ruta territorial" class="flex items-center gap-1.5 text-xs text-slate-500">
+      <a href={withBase('', base)} class="hover:text-brand hover:underline">España</a>
+      <span aria-hidden="true" class="text-slate-300">›</span>
+      <span>Andalucía</span>
+      <span aria-hidden="true" class="text-slate-300">›</span>
+      <a href={withBase('', base)} class="hover:text-brand hover:underline">Cádiz</a>
+      <span aria-hidden="true" class="text-slate-300">›</span>
+      <span class="font-semibold text-slate-800">{muni.nombre}</span>
+    </nav>
+
+    <div class="mt-2.5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            {muni.nombre}
+          </h1>
+          <span
+            class="inline-flex items-center rounded-md bg-brand-soft px-2.5 py-1 font-mono text-xs font-medium text-brand"
+          >
+            Código INE: {muni.cod}
+          </span>
+        </div>
+        <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1 font-semibold text-brand">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="m9.69 18.933.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 0 0 .281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 1 0 3 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 0 0 2.273 1.765 11.842 11.842 0 0 0 .976.544l.062.029.018.008.006.003ZM10 11.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            {muni.rankPob}.º municipio más poblado de Cádiz
+          </span>
+          <span class="text-slate-300">·</span>
+          <span>
+            Fuentes oficiales: INE ({medias.provincia.anioPob}) · IECA SIMA ({medias.provincia.anioParo})
+          </span>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href={compararUrl(muni.cod, rivalSugerido, base)}
+          class="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-brand/40 hover:text-brand"
+        >
+          Comparar con otro municipio
+        </a>
+        <button
+          id="share-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-brand/40 hover:text-brand cursor-pointer"
+        >
+          Compartir ficha
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Grid 4 Tarjetas KPI (Población, Renta, Paro IECA, Edad media) -->
+  <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <article class="card-editorial p-5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-500">Población total</span>
+        <span
+          class={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            muni.varPob !== null && muni.varPob > 0
+              ? 'bg-accent-container text-accent'
+              : muni.varPob !== null && muni.varPob < 0
+                ? 'bg-danger-container text-danger'
+                : 'bg-surface-muted text-slate-600'
+          }`}
+        >
+          {formatSignedPct(muni.varPob)} anual
+        </span>
+      </div>
+      <p class="mt-2.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">
+        {formatInt(muni.pob)} <span class="text-base font-semibold text-slate-600">hab.</span>
+      </p>
+      <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
+        <p class="text-[11px] text-slate-500 tabular-nums">
+          Media provincial: {formatInt(medias.provincia.pobMedia)}
+        </p>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+          <div class="h-full rounded-full bg-brand" style={`width: ${barPobPct}%`}></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card-editorial p-5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-500">Renta neta media / persona</span>
+        <span
+          class={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            deltaRentaProv.tone === 'positive'
+              ? 'bg-accent-container text-accent'
+              : deltaRentaProv.tone === 'negative'
+                ? 'bg-danger-container text-danger'
+                : 'bg-surface-muted text-slate-600'
+          }`}
+        >
+          {deltaRentaProv.text}
+        </span>
+      </div>
+      <p class="mt-2.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">
+        {formatEur(muni.renta)}
+      </p>
+      <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
+        <p class="text-[11px] text-slate-500 tabular-nums">
+          {
+            rentaSobreNacPct !== null
+              ? `${rentaSobreNacPct}% de la media nacional (${formatEur(medias.espana.renta)})`
+              : `Media Cádiz: ${formatEur(medias.provincia.renta)}`
+          }
+        </p>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+          <div class="h-full rounded-full bg-accent" style={`width: ${barRentaPct}%`}></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card-editorial p-5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-500">Tasa de paro registrado</span>
+        <span
+          class={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            deltaParoTone === 'positive'
+              ? 'bg-accent-container text-accent'
+              : deltaParoTone === 'negative'
+                ? 'bg-danger-container text-danger'
+                : 'bg-surface-muted text-slate-600'
+          }`}
+        >
+          {deltaParoText}
+        </span>
+      </div>
+      <p class="mt-2.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">
+        {formatDec1(muni.tasaParo, ' %')}
+      </p>
+      <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
+        <p class="text-[11px] text-slate-500 tabular-nums">
+          Media Cádiz: {formatDec1(medias.provincia.tasaParo, '%')} · IECA ({medias.provincia.anioParo})
+        </p>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+          <div class="h-full rounded-full bg-accent" style={`width: ${barParoPct}%`}></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card-editorial p-5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-500">Edad media</span>
+        <span
+          class={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+            deltaEdadProv.tone === 'positive'
+              ? 'bg-accent-container text-accent'
+              : deltaEdadProv.tone === 'negative'
+                ? 'bg-warning-container text-amber-800'
+                : 'bg-surface-muted text-slate-600'
+          }`}
+        >
+          {deltaEdadProv.text}
+        </span>
+      </div>
+      <p class="mt-2.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">
+        {formatDec1(muni.edadMedia, ' años')}
+      </p>
+      <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
+        <p class="text-[11px] text-slate-500 tabular-nums">
+          Media Cádiz: {formatDec1(medias.provincia.edadMedia, ' a.')} · España: {formatDec1(medias.espana.edadMedia, ' a.')}
+        </p>
+        <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+          <div class="h-full rounded-full bg-slate-700" style={`width: ${barEdadPct}%`}></div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- Bento Grid 2 Columnas -->
+  <section class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+    <!-- COLUMNA IZQUIERDA (7 cols) -->
+    <div class="space-y-5 lg:col-span-7">
+      <article class="card-editorial p-5">
+        <div class="flex items-center justify-between">
+          <h2 class="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            <span class="text-brand" aria-hidden="true">✦</span>
+            Claves automáticas
+          </h2>
+          <span class="text-[11px] font-medium text-slate-400">Resumen INE · IECA</span>
+        </div>
+        <ul class="mt-3 space-y-2">
+          {
+            claves.map((c, idx) => (
+              <li
+                class={`flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                  idx === 0
+                    ? 'bg-accent-container/60 text-emerald-900'
+                    : idx === 1
+                      ? 'bg-brand-soft text-brand-dark'
+                      : 'bg-surface-muted text-slate-700'
+                }`}
+              >
+                <span class="font-semibold">{c.titular}</span>
+                <span class="text-[11px] opacity-80">{c.etiqueta}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </article>
+
+      <article class="card-editorial p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="evo-title" class="text-base font-bold text-slate-900">
+              Evolución de la población ({anioIni}–{anioFin})
+            </h2>
+            <p id="evo-sub" class="mt-0.5 text-xs text-slate-500 tabular-nums">
+              Padrón Continuo (INE) · Variación acumulada: {formatSignedPct(varAcumPob)}
+            </p>
+          </div>
+          <div class="inline-flex rounded-lg border border-outline-variant bg-surface-muted p-0.5 text-xs font-semibold">
+            <button
+              type="button"
+              data-evo-tab="poblacion"
+              class="evo-tab rounded-md bg-white px-3 py-1.5 text-brand shadow-2xs cursor-pointer"
+            >
+              Población
+            </button>
+            <button
+              type="button"
+              data-evo-tab="renta"
+              class="evo-tab rounded-md px-3 py-1.5 text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              Renta media
+            </button>
+          </div>
+        </div>
+        <div id="chart-evolucion" class="mt-4 h-64 w-full"></div>
+      </article>
+
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <article class="card-editorial flex flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold text-slate-900">Pirámide de población</h2>
+              <div class="flex items-center gap-2.5 text-[11px] text-slate-500">
+                <span class="inline-flex items-center gap-1">
+                  <span class="h-2 w-2 rounded-full bg-brand"></span>Hombres
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="h-2 w-2 rounded-full bg-accent"></span>Mujeres
+                </span>
+              </div>
+            </div>
+            <p class="mt-0.5 text-[11px] text-slate-500">Distribución por edad y sexo (%)</p>
+            <div id="chart-piramide" class="mt-3 h-52 w-full"></div>
+          </div>
+          <p class="mt-2 border-t border-outline-variant/70 pt-2.5 text-[11px] text-slate-500 tabular-nums">
+            {formatDec1(pctHombres, '%')} hombres · {formatDec1(pctMujeres, '%')} mujeres
+          </p>
+        </article>
+
+        <article class="card-editorial flex flex-col justify-between p-5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Parque de viviendas (Censo)</h2>
+            <p class="mt-0.5 text-[11px] text-slate-500">
+              {viv ? `Régimen de uso según Censo INE (${viv.anio})` : 'Sin desglose censal (<2.000 hab.)'}
+            </p>
+            {
+              viv ? (
+                <div class="mt-3 flex items-center gap-3">
+                  <div id="chart-viviendas" class="h-36 w-36 shrink-0" />
+                  <ul class="min-w-0 flex-1 space-y-2.5 text-xs tabular-nums">
+                    <li class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-1.5 text-slate-600">
+                        <span class="h-2 w-2 rounded-full bg-brand" />
+                        Principal
+                      </span>
+                      <span class="font-semibold text-slate-900">{formatDec1(vivPrincPct, '%')}</span>
+                    </li>
+                    <li class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-1.5 text-slate-600">
+                        <span class="h-2 w-2 rounded-full bg-accent" />
+                        Secundaria
+                      </span>
+                      <span class="font-semibold text-slate-900">{formatDec1(vivSecPct, '%')}</span>
+                    </li>
+                    <li class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-1.5 text-slate-600">
+                        <span class="h-2 w-2 rounded-full bg-outline" />
+                        Vacía
+                      </span>
+                      <span class="font-semibold text-slate-900">{formatDec1(vivVacPct, '%')}</span>
+                    </li>
+                  </ul>
+                </div>
+              ) : (
+                <div class="mt-3 flex h-44 items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-muted p-4 text-center text-xs text-slate-500">
+                  Dato no disponible (N/D) para municipios de menos de 2.000 habitantes.
+                </div>
+              )
+            }
+          </div>
+          <p class="mt-2 border-t border-outline-variant/70 pt-2.5 text-[11px] text-slate-500 tabular-nums">
+            {viv ? `${formatInt(viv.totales)} viviendas familiares censadas` : 'Fuente: Censo de Viviendas INE'}
+          </p>
+        </article>
+      </div>
+    </div>
+
+    <!-- COLUMNA DERECHA (5 cols) -->
+    <div class="space-y-5 lg:col-span-5">
+      <article class="card-editorial p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Entorno provincial · Cádiz</h2>
+            <p class="text-xs text-slate-500">Mapa coroplético interactivo (clic en vecinos)</p>
+          </div>
+          <span class="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand tabular-nums">
+            {medias.provincia.municipios} municipios
+          </span>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+          <button
+            type="button"
+            data-map-metric="renta"
+            class="map-pill rounded-md bg-brand px-2.5 py-1 text-white cursor-pointer"
+          >
+            Renta / pers.
+          </button>
+          <button
+            type="button"
+            data-map-metric="tasaParo"
+            class="map-pill rounded-md bg-surface-muted px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            Paro (%)
+          </button>
+          <button
+            type="button"
+            data-map-metric="densidad"
+            class="map-pill rounded-md bg-surface-muted px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            Densidad
+          </button>
+          <button
+            type="button"
+            data-map-metric="pob"
+            class="map-pill rounded-md bg-surface-muted px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            Población
+          </button>
+        </div>
+
+        <div class="mt-3 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-muted/60">
+          <div id="chart-mapa" class="h-[340px] w-full"></div>
+        </div>
+      </article>
+
+      <article class="card-editorial p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Municipios gemelos</h2>
+            <p class="text-xs text-slate-500">
+              Más parecidos en Cádiz por estructura socioeconómica
+            </p>
+          </div>
+          <span class="text-brand" aria-hidden="true">❖</span>
+        </div>
+
+        <div class="mt-3.5 space-y-2.5">
+          {
+            gemelos.map(({ municipio: g, similitudPct }, idx) => (
+              <div class="flex items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface px-3.5 py-3 transition hover:border-brand/40 hover:bg-white">
+                <a href={municipioUrl(g.cod, base)} class="flex min-w-0 items-center gap-3">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path
+                        fill-rule="evenodd"
+                        d="m9.69 18.933.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 0 0 .281-.14c.186-.096.446-.24.757-.433.62-.384 1.445-.966 2.274-1.765C15.302 14.988 17 12.493 17 9A7 7 0 1 0 3 9c0 3.492 1.698 5.988 3.355 7.584a13.731 13.731 0 0 0 2.273 1.765 11.842 11.842 0 0 0 .976.544l.062.029.018.008.006.003ZM10 11.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z"
+                        clip-rule="evenodd"
+                      />
+                    </svg>
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-slate-900 hover:text-brand">
+                      {g.nombre}
+                    </p>
+                    <p class="text-[11px] text-slate-500 tabular-nums">
+                      {formatInt(g.pob)} hab. · {formatEur(g.renta)} · Paro {formatDec1(g.tasaParo, '%')}
+                    </p>
+                  </div>
+                </a>
+
+                <div class="flex shrink-0 items-center gap-2">
+                  <span
+                    class={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      idx < 2 ? 'bg-accent-container text-accent' : 'bg-brand-soft text-brand'
+                    }`}
+                  >
+                    {similitudPct}% similitud
+                  </span>
+                  <a
+                    href={compararUrl(muni.cod, g.cod, base)}
+                    title={`Comparar ${muni.nombre} vs ${g.nombre}`}
+                    class="rounded-md border border-outline-variant bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-brand hover:text-brand"
+                  >
+                    vs
+                  </a>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Bloque ampliado IECA SIMA: Economía, empleo, hacienda y territorio -->
+  {
+    ieca && (
+      <section class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <article class="card-editorial flex flex-col justify-between p-5 lg:col-span-5">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Tejido empresarial</h2>
+                <p class="text-xs text-slate-500">Top 5 sectores CNAE (IECA · SIMA)</p>
+              </div>
+              {ieca.totalEstablecimientos !== null && (
+                <span class="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand tabular-nums">
+                  {formatInt(ieca.totalEstablecimientos)} estab.
+                </span>
+              )}
+            </div>
+            <div id="chart-sectores" class="mt-4 h-56 w-full" />
+          </div>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/70 pt-3 text-xs text-slate-600 tabular-nums">
+            <span>
+              Paro 2025: <strong>{formatInt(ieca.paroHombres)}</strong> H ·{' '}
+              <strong>{formatInt(ieca.paroMujeres)}</strong> M
+            </span>
+            <span>
+              Contratos indef.: <strong>{formatInt(ieca.contratosIndefinidos)}</strong>
+            </span>
+          </div>
+        </article>
+
+        <article class="card-editorial p-5 lg:col-span-7">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">
+                Territorio, hacienda y servicios
+              </h2>
+              <p class="text-xs text-slate-500">
+                Indicadores municipales oficiales del IECA (SIMA 2024–2025)
+              </p>
+            </div>
+            <span class="rounded-md bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-slate-600">
+              SIMA {muni.cod}
+            </span>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Territorio</p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {formatDec1(ieca.superficieKm2, ' km²')}
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Densidad: <strong>{formatDec1(muni.densidad, ' hab/km²')}</strong>
+              </p>
+              <p class="text-[11px] text-slate-500 tabular-nums">
+                Altitud {formatInt(ieca.altitudM)} m · {formatDec1(ieca.distanciaCapitalKm, ' km')} a Cádiz
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Inmobiliario (2025)
+              </p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {formatInt(totalTransacciones)} compraventas
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Obra nueva: <strong>{formatInt(ieca.transaccionesNueva)}</strong>
+              </p>
+              <p class="text-[11px] text-slate-500 tabular-nums">
+                Segunda mano: {formatInt(ieca.transaccionesSegundaMano)}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Hacienda (2024)
+              </p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {formatEur(ieca.ingresosPorHab)} / hab.
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Gasto/hab.: <strong>{formatEur(ieca.gastosPorHab)}</strong>
+              </p>
+              <p class="text-[11px] text-slate-500">Presupuesto liquidado</p>
+            </div>
+
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Turismo (2025)
+              </p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {formatInt(ieca.plazasHoteles)} plazas
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Hoteles censados: <strong>{formatInt(ieca.hoteles)}</strong>
+              </p>
+              <p class="text-[11px] text-slate-500">Establecimientos hoteleros</p>
+            </div>
+
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Dinámica (2024)
+              </p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {saldoVegetativo !== null ? `${saldoVegetativo > 0 ? '+' : ''}${formatInt(saldoVegetativo)}` : 'N/D'}{' '}
+                <span class="text-xs font-medium text-slate-500">veg.</span>
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Saldo migratorio:{' '}
+                <strong>
+                  {saldoMigratorio !== null ? `${saldoMigratorio > 0 ? '+' : ''}${formatInt(saldoMigratorio)}` : 'N/D'}
+                </strong>
+              </p>
+              <p class="text-[11px] text-slate-500 tabular-nums">
+                {formatInt(ieca.nacimientos)} nac. · {formatInt(ieca.defunciones)} def.
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Servicios públicos
+              </p>
+              <p class="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+                {formatInt((ieca.centrosSalud ?? 0) + (ieca.consultorios ?? 0))} centros sanit.
+              </p>
+              <p class="mt-1 text-xs text-slate-600 tabular-nums">
+                Salud: <strong>{formatInt(ieca.centrosSalud)}</strong> · Consult.:{' '}
+                <strong>{formatInt(ieca.consultorios)}</strong>
+              </p>
+              <p class="text-[11px] text-slate-500 tabular-nums">
+                Bibliotecas: {formatInt(ieca.bibliotecas)} · Núcleos: {formatInt(ieca.nucleos)}
+              </p>
+            </div>
+          </div>
+        </article>
+      </section>
+    )
+  }
+
+  <script id="muni-chart-data" type="application/json" set:html={JSON.stringify(chartPayload)} />
+
+  <script>
+    import { echarts, observeResize } from '../../lib/echarts-client';
+
+    interface Payload {
+      cod: string;
+      nombre: string;
+      seriePoblacion: Array<{ anio: number; total: number }>;
+      serieRenta: Array<{ anio: number; persona: number | null; hogar: number | null }>;
+      piramideAgrupada: Array<{ grupo: string; hPct: number; mPct: number; hombres: number; mujeres: number }>;
+      viviendas: { principales: number; secundarias: number; vacias: number; totales: number; anio: number } | null;
+      sectoresTop: Array<{ nombre: string; total: number }>;
+      geoUrl: string;
+      indexUrl: string;
+      baseUrl: string;
+    }
+
+    interface IndexItem {
+      cod: string;
+      nombre: string;
+      pob: number;
+      renta: number | null;
+      edadMedia: number | null;
+      vivPrincipalesPct: number | null;
+      tasaParo: number | null;
+      densidad: number | null;
+    }
+
+    const intFmt = new Intl.NumberFormat('es-ES');
+    const dec1Fmt = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+    const shareBtn = document.getElementById('share-btn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          const prev = shareBtn.textContent;
+          shareBtn.textContent = 'Enlace copiado';
+          setTimeout(() => {
+            shareBtn.textContent = prev;
+          }, 1800);
+        } catch {
+          // ignore
+        }
+      });
+    }
+
+    const dataEl = document.getElementById('muni-chart-data');
+    if (dataEl?.textContent) {
+      const data = JSON.parse(dataEl.textContent) as Payload;
+
+      // 1. Evolución temporal
+      const evoEl = document.getElementById('chart-evolucion');
+      const evoTitle = document.getElementById('evo-title');
+      if (evoEl) {
+        const evoChart = echarts.init(evoEl);
+        observeResize(evoEl, evoChart);
+
+        const renderEvo = (mode: 'poblacion' | 'renta') => {
+          if (mode === 'poblacion') {
+            if (evoTitle && data.seriePoblacion.length) {
+              evoTitle.textContent = `Evolución de la población (${data.seriePoblacion[0].anio}–${data.seriePoblacion[data.seriePoblacion.length - 1].anio})`;
+            }
+            const lastIdx = data.seriePoblacion.length - 1;
+            evoChart.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  valueFormatter: (v: unknown) =>
+                    typeof v === 'number' ? `${intFmt.format(v)} hab.` : 'N/D',
+                },
+                grid: { left: 56, right: 24, top: 28, bottom: 28 },
+                xAxis: {
+                  type: 'category',
+                  data: data.seriePoblacion.map((d) => String(d.anio)),
+                  axisLine: { lineStyle: { color: '#E2E8F0' } },
+                  axisTick: { show: false },
+                  axisLabel: { color: '#64748B', fontSize: 11 },
+                },
+                yAxis: {
+                  type: 'value',
+                  scale: true,
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                  axisLabel: { color: '#64748B', fontSize: 11, formatter: (v: number) => intFmt.format(v) },
+                },
+                series: [
+                  {
+                    name: 'Población',
+                    type: 'line',
+                    smooth: true,
+                    symbol: 'circle',
+                    symbolSize: 7,
+                    itemStyle: { color: '#1D4ED8', borderColor: '#FFFFFF', borderWidth: 2 },
+                    lineStyle: { width: 2.5, color: '#1D4ED8' },
+                    areaStyle: {
+                      color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: 'rgba(29, 78, 216, 0.16)' },
+                        { offset: 1, color: 'rgba(29, 78, 216, 0.01)' },
+                      ]),
+                    },
+                    data: data.seriePoblacion.map((d, idx) =>
+                      idx === lastIdx
+                        ? {
+                            value: d.total,
+                            label: {
+                              show: true,
+                              position: 'top',
+                              distance: 8,
+                              formatter: () => intFmt.format(d.total),
+                              backgroundColor: '#0F172A',
+                              color: '#FFFFFF',
+                              padding: [4, 8],
+                              borderRadius: 6,
+                              fontWeight: 600,
+                              fontSize: 11,
+                            },
+                          }
+                        : d.total
+                    ),
+                  },
+                ],
+              },
+              true
+            );
+          } else {
+            if (evoTitle && data.serieRenta.length) {
+              evoTitle.textContent = `Evolución de la renta neta (${data.serieRenta[0].anio}–${data.serieRenta[data.serieRenta.length - 1].anio})`;
+            }
+            evoChart.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  valueFormatter: (v: unknown) =>
+                    typeof v === 'number' ? `${intFmt.format(v)} €` : 'N/D',
+                },
+                legend: { bottom: 0, textStyle: { fontSize: 11, color: '#475569' } },
+                grid: { left: 60, right: 24, top: 20, bottom: 42 },
+                xAxis: {
+                  type: 'category',
+                  data: data.serieRenta.map((d) => String(d.anio)),
+                  axisLine: { lineStyle: { color: '#E2E8F0' } },
+                  axisTick: { show: false },
+                  axisLabel: { color: '#64748B', fontSize: 11 },
+                },
+                yAxis: {
+                  type: 'value',
+                  scale: true,
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                  axisLabel: { color: '#64748B', fontSize: 11, formatter: (v: number) => `${intFmt.format(v)} €` },
+                },
+                series: [
+                  {
+                    name: 'Renta neta / persona',
+                    type: 'line',
+                    smooth: true,
+                    symbolSize: 7,
+                    itemStyle: { color: '#059669' },
+                    data: data.serieRenta.map((d) => d.persona),
+                  },
+                  {
+                    name: 'Renta neta / hogar',
+                    type: 'line',
+                    smooth: true,
+                    symbolSize: 7,
+                    itemStyle: { color: '#1D4ED8' },
+                    data: data.serieRenta.map((d) => d.hogar),
+                  },
+                ],
+              },
+              true
+            );
+          }
+        };
+
+        renderEvo('poblacion');
+
+        document.querySelectorAll<HTMLButtonElement>('.evo-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.dataset.evoTab === 'renta' ? 'renta' : 'poblacion';
+            document.querySelectorAll<HTMLButtonElement>('.evo-tab').forEach((b) => {
+              const active = b === btn;
+              b.classList.toggle('bg-white', active);
+              b.classList.toggle('text-brand', active);
+              b.classList.toggle('shadow-2xs', active);
+              b.classList.toggle('text-slate-600', !active);
+            });
+            renderEvo(tab);
+          });
+        });
+      }
+
+      // 2. Donut de viviendas
+      const vivEl = document.getElementById('chart-viviendas');
+      if (vivEl && data.viviendas) {
+        const vivChart = echarts.init(vivEl);
+        observeResize(vivEl, vivChart);
+        vivChart.setOption({
+          tooltip: {
+            trigger: 'item',
+            formatter: (p: { name: string; value: number; percent: number }) =>
+              `${p.name}: <b>${intFmt.format(p.value)}</b> (${p.percent}%)`,
+          },
+          graphic: [
+            {
+              type: 'text',
+              left: 'center',
+              top: '39%',
+              style: {
+                text: intFmt.format(data.viviendas.totales),
+                fontSize: 15,
+                fontWeight: 700,
+                fill: '#0F172A',
+                fontFamily: 'Inter, sans-serif',
+              },
+            },
+            {
+              type: 'text',
+              left: 'center',
+              top: '54%',
+              style: {
+                text: 'viviendas',
+                fontSize: 10,
+                fill: '#64748B',
+                fontFamily: 'Inter, sans-serif',
+              },
+            },
+          ],
+          series: [
+            {
+              name: 'Viviendas',
+              type: 'pie',
+              radius: ['62%', '84%'],
+              center: ['50%', '50%'],
+              label: { show: false },
+              itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+              data: [
+                { value: data.viviendas.principales, name: 'Vivienda principal', itemStyle: { color: '#1D4ED8' } },
+                { value: data.viviendas.secundarias, name: 'Secundaria', itemStyle: { color: '#059669' } },
+                { value: data.viviendas.vacias, name: 'Vacía', itemStyle: { color: '#CBD5E1' } },
+              ],
+            },
+          ],
+        });
+      }
+
+      // 3. Pirámide compacta
+      const pirEl = document.getElementById('chart-piramide');
+      if (pirEl) {
+        const pirChart = echarts.init(pirEl);
+        observeResize(pirEl, pirChart);
+        const rawMax = Math.max(...data.piramideAgrupada.flatMap((d) => [d.hPct, d.mPct]), 10);
+        const maxPct = Math.ceil(rawMax * 1.55);
+
+        pirChart.setOption({
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            formatter: (params: Array<{ dataIndex: number }>) => {
+              const row = data.piramideAgrupada[params[0]?.dataIndex ?? 0];
+              if (!row) return '';
+              return `<b>${row.grupo} años</b><br/>Hombres: ${intFmt.format(row.hombres)} (${dec1Fmt.format(row.hPct)}%)<br/>Mujeres: ${intFmt.format(row.mujeres)} (${dec1Fmt.format(row.mPct)}%)`;
+            },
+          },
+          grid: { left: 46, right: 24, top: 6, bottom: 6 },
+          xAxis: { type: 'value', min: -maxPct, max: maxPct, show: false },
+          yAxis: {
+            type: 'category',
+            data: data.piramideAgrupada.map((d) => d.grupo),
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: { color: '#475569', fontSize: 11, fontWeight: 500 },
+          },
+          series: [
+            {
+              name: 'Hombres',
+              type: 'bar',
+              stack: 'total',
+              barWidth: 11,
+              data: data.piramideAgrupada.map((d) => -d.hPct),
+              itemStyle: { color: '#1D4ED8', borderRadius: [4, 0, 0, 4] },
+              label: {
+                show: true,
+                position: 'left',
+                fontSize: 10,
+                color: '#64748B',
+                formatter: (p: { value: number }) => `${dec1Fmt.format(Math.abs(p.value))}%`,
+              },
+            },
+            {
+              name: 'Mujeres',
+              type: 'bar',
+              stack: 'total',
+              barWidth: 11,
+              data: data.piramideAgrupada.map((d) => d.mPct),
+              itemStyle: { color: '#059669', borderRadius: [0, 4, 4, 0] },
+              label: {
+                show: true,
+                position: 'right',
+                fontSize: 10,
+                color: '#64748B',
+                formatter: (p: { value: number }) => `${dec1Fmt.format(Math.abs(p.value))}%`,
+              },
+            },
+          ],
+        });
+      }
+
+      // 4. Mapa coroplético (Renta / Paro / Densidad / Población)
+      const mapEl = document.getElementById('chart-mapa');
+      if (mapEl) {
+        const mapChart = echarts.init(mapEl);
+        observeResize(mapEl, mapChart);
+        mapChart.showLoading({ color: '#1D4ED8', text: 'Cargando mapa...' });
+
+        Promise.all([
+          fetch(data.geoUrl).then((r) => r.json()),
+          fetch(data.indexUrl).then((r) => r.json() as Promise<IndexItem[]>),
+        ])
+          .then(([geoJson, idx]) => {
+            mapChart.hideLoading();
+            echarts.registerMap('cadiz', geoJson);
+
+            const codByName = new Map(idx.map((m) => [m.nombre, m.cod]));
+            const normBase = data.baseUrl.endsWith('/') ? data.baseUrl : `${data.baseUrl}/`;
+
+            const renderMap = (metric: 'renta' | 'tasaParo' | 'densidad' | 'pob') => {
+              const vals = idx
+                .map((m) => m[metric])
+                .filter((v): v is number => v !== null && v !== undefined);
+              const min = vals.length ? Math.min(...vals) : 0;
+              const max = vals.length ? Math.max(...vals) : 100;
+
+              const seriesData = idx.map((m) => ({
+                name: m.nombre,
+                value: m[metric],
+                itemStyle:
+                  m.cod === data.cod
+                    ? {
+                        borderColor: '#0F172A',
+                        borderWidth: 2.2,
+                        shadowBlur: 6,
+                        shadowColor: 'rgba(15,23,42,0.22)',
+                      }
+                    : undefined,
+              }));
+
+              mapChart.setOption({
+                tooltip: {
+                  trigger: 'item',
+                  formatter: (p: { name: string; value: number | null }) => {
+                    const v = p.value;
+                    let fmt = 'N/D';
+                    if (typeof v === 'number' && !Number.isNaN(v)) {
+                      if (metric === 'renta') fmt = `${intFmt.format(v)} €`;
+                      else if (metric === 'tasaParo') fmt = `${dec1Fmt.format(v)}% paro`;
+                      else if (metric === 'densidad') fmt = `${dec1Fmt.format(v)} hab/km²`;
+                      else fmt = `${intFmt.format(v)} hab.`;
+                    }
+                    const mark = p.name === data.nombre ? ' · Actual' : '';
+                    return `<b>${p.name}${mark}</b><br/>${fmt}`;
+                  },
+                },
+                visualMap: {
+                  min,
+                  max,
+                  left: 10,
+                  bottom: 10,
+                  orient: 'horizontal',
+                  itemWidth: 10,
+                  itemHeight: 84,
+                  backgroundColor: 'rgba(255,255,255,0.92)',
+                  borderColor: '#E2E8F0',
+                  borderWidth: 1,
+                  padding: [6, 10],
+                  textStyle: { fontSize: 10, color: '#475569' },
+                  inRange: {
+                    color: ['#DCE1FF', '#B7C4FF', '#91A7FF', '#436CF5', '#1D4ED8'],
+                  },
+                  outOfRange: { color: '#E2E8F0' },
+                },
+                series: [
+                  {
+                    name: 'Cádiz',
+                    type: 'map',
+                    map: 'cadiz',
+                    roam: true,
+                    emphasis: {
+                      label: { show: false },
+                      itemStyle: { areaColor: '#059669' },
+                    },
+                    select: { disabled: true },
+                    itemStyle: {
+                      borderColor: '#FFFFFF',
+                      borderWidth: 0.9,
+                    },
+                    data: seriesData,
+                  },
+                ],
+              });
+            };
+
+            renderMap('renta');
+
+            document.querySelectorAll<HTMLButtonElement>('.map-pill').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const metric = btn.dataset.mapMetric as 'renta' | 'tasaParo' | 'densidad' | 'pob';
+                document.querySelectorAll<HTMLButtonElement>('.map-pill').forEach((b) => {
+                  const active = b === btn;
+                  b.classList.toggle('bg-brand', active);
+                  b.classList.toggle('text-white', active);
+                  b.classList.toggle('bg-surface-muted', !active);
+                  b.classList.toggle('text-slate-600', !active);
+                });
+                renderMap(metric);
+              });
+            });
+
+            mapChart.on('click', (params: { name?: string }) => {
+              const cod = params.name ? codByName.get(params.name) : undefined;
+              if (cod && cod !== data.cod) {
+                window.location.href = `${normBase}municipio/${cod}/`;
+              }
+            });
+          })
+          .catch(() => {
+            mapChart.hideLoading();
+          });
+      }
+
+      // 5. Top 5 sectores empresariales (IECA SIMA)
+      const secEl = document.getElementById('chart-sectores');
+      if (secEl && data.sectoresTop.length > 0) {
+        const secChart = echarts.init(secEl);
+        observeResize(secEl, secChart);
+        const reversed = [...data.sectoresTop].reverse();
+        secChart.setOption({
+          tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' },
+            valueFormatter: (v: unknown) =>
+              typeof v === 'number' ? `${intFmt.format(v)} estab.` : 'N/D',
+          },
+          grid: { left: 118, right: 44, top: 8, bottom: 8 },
+          xAxis: { type: 'value', show: false },
+          yAxis: {
+            type: 'category',
+            data: reversed.map((s) => s.nombre),
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: { color: '#334155', fontSize: 11, fontWeight: 500 },
+          },
+          series: [
+            {
+              type: 'bar',
+              barWidth: 14,
+              data: reversed.map((s) => s.total),
+              itemStyle: { color: '#436CF5', borderRadius: [0, 5, 5, 0] },
+              label: {
+                show: true,
+                position: 'right',
+                fontSize: 11,
+                fontWeight: 600,
+                color: '#0F172A',
+                formatter: (p: { value: number }) => intFmt.format(p.value),
+              },
+            },
+          ],
+        });
+      }
+    }
+  </script>
+</BaseLayout>
