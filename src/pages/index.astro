@@ -2,119 +2,164 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { loadIndexMunicipios, loadMediasReferencia } from '../lib/data';
 import { formatDec1, formatEur, formatInt, formatSignedPct } from '../lib/format';
-import { compararUrl, municipioUrl } from '../lib/url';
+import { compararUrl, mapaUrl, municipioUrl, withBase } from '../lib/url';
 
 const municipios = loadIndexMunicipios();
 const medias = loadMediasReferencia();
+const and = medias.andalucia;
+const provinciasList = Object.values(medias.provincias).sort((a, b) =>
+  a.nombre.localeCompare(b.nombre, 'es')
+);
 
-const destacado = municipios.find((m) => m.cod === '11032') ?? municipios[0];
-const topMunicipios = municipios.slice(0, 8);
+const topCapitales = municipios.slice(0, 8);
+const base = import.meta.env.BASE_URL;
+const indexUrl = withBase('data/index-municipios.json', base);
 
 const duelosSugeridos = [
+  { a: '41091', b: '29067', label: 'Sevilla vs Málaga' },
   { a: '11032', b: '11027', label: 'Sanlúcar vs El Puerto' },
-  { a: '11012', b: '11020', label: 'Cádiz vs Jerez' },
-  { a: '11004', b: '11022', label: 'Algeciras vs La Línea' },
-  { a: '11015', b: '11031', label: 'Chiclana vs San Fernando' },
+  { a: '14021', b: '18087', label: 'Córdoba vs Granada' },
+  { a: '04013', b: '21041', label: 'Almería vs Huelva' },
+  { a: '29069', b: '11020', label: 'Marbella vs Jerez' },
+  { a: '23050', b: '11012', label: 'Jaén vs Cádiz' },
 ];
 ---
 
 <BaseLayout
-  title="DataMuni · Provincia de Cádiz | Portal Municipal INE"
-  description="Explora población, renta, pirámide demográfica y vivienda de los 45 municipios de la provincia de Cádiz con datos oficiales del INE."
+  title="DataMuni · Andalucía | Portal Municipal INE + IECA"
+  description="Explora población, renta, paro, pirámide demográfica, tejido empresarial y mapas coropléticos de los 785 municipios de Andalucía."
 >
   <section class="card-editorial p-6 sm:p-8">
     <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
       <div class="max-w-2xl">
         <span
-          class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-brand"
+          class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand"
         >
-          Andalucía · Provincia de Cádiz (INE 11)
+          España · Comunidad Autónoma de Andalucía (8 provincias)
         </span>
         <h1 class="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Datos oficiales de los {medias.provincia.municipios} municipios de Cádiz
+          Datos oficiales de los {formatInt(and.municipios)} municipios de Andalucía
         </h1>
         <p class="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-          Consulta fichas demográficas, evolución histórica, renta neta, parque de viviendas y mapa
-          coroplético provincial generados a partir de las tablas oficiales del INE.
+          Fichas municipales generadas con datos reales del <strong>INE</strong> y del{' '}
+          <strong>IECA (SIMA)</strong>: demografía, renta, tasa de paro, pirámide de población,
+          vivienda, tejido empresarial y mapas provinciales interactivos.
         </p>
 
         <div class="mt-5 flex flex-wrap gap-2.5">
-          {
-            destacado && (
-              <a
-                href={municipioUrl(destacado.cod)}
-                class="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-dark"
-              >
-                Explorar {destacado.nombre}
-                <span aria-hidden="true">→</span>
-              </a>
-            )
-          }
           <a
-            href={compararUrl('11032', '11027')}
-            class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand"
+            href={municipioUrl('11032', base)}
+            class="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-dark"
           >
-            Abrir comparador A vs B
+            Ver ficha de ejemplo (Sanlúcar)
+            <span aria-hidden="true">→</span>
+          </a>
+          <a
+            href={compararUrl('41091', '29067', base)}
+            class="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand"
+          >
+            Comparar municipios A vs B
+          </a>
+          <a
+            href={mapaUrl(undefined, base)}
+            class="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand"
+          >
+            Editor de mapas
           </a>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:min-w-[320px]">
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <div class="grid grid-cols-2 gap-3 sm:min-w-[330px]">
+        <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
           <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Población ({medias.provincia.anioPob})
+            Población ({and.anioPob})
           </p>
           <p class="mt-1 text-lg font-bold text-slate-900 tabular-nums">
-            {formatInt(medias.provincia.pobTotal)}
+            {formatInt(and.pobTotal)}
           </p>
           <p class="mt-0.5 text-xs font-medium text-accent tabular-nums">
-            {formatSignedPct(medias.provincia.varPob)} interanual
+            {formatSignedPct(and.varPob)} interanual
           </p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
           <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Renta media ({medias.provincia.anioRenta})
+            Renta media ({and.anioRenta})
           </p>
           <p class="mt-1 text-lg font-bold text-slate-900 tabular-nums">
-            {formatEur(medias.provincia.renta)}
+            {formatEur(and.renta)}
           </p>
           <p class="mt-0.5 text-xs text-slate-500">neta / persona</p>
         </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Edad media</p>
-          <p class="mt-1 text-lg font-bold text-slate-900 tabular-nums">
-            {formatDec1(medias.provincia.edadMedia, ' años')}
-          </p>
-          <p class="mt-0.5 text-xs text-slate-500">media provincial</p>
-        </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
           <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Paro ({medias.provincia.anioParo})
+            Paro ({and.anioParo})
           </p>
           <p class="mt-1 text-lg font-bold text-slate-900 tabular-nums">
-            {formatDec1(medias.provincia.tasaParo, '%')}
+            {formatDec1(and.tasaParo, '%')}
           </p>
           <p class="mt-0.5 text-xs text-slate-500">IECA · SIMA</p>
+        </div>
+        <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-slate-500">Edad media</p>
+          <p class="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+            {formatDec1(and.edadMedia, ' años')}
+          </p>
+          <p class="mt-0.5 text-xs text-slate-500">media andaluza</p>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- Resumen por provincias -->
   <section class="mt-8">
     <div class="flex items-center justify-between">
-      <h2 class="text-base font-bold text-slate-900 sm:text-lg">Principales municipios</h2>
-      <span class="text-xs text-slate-500">Ordenados por población ({medias.provincia.anioPob})</span>
+      <h2 class="text-base font-bold text-slate-900 sm:text-lg">Las 8 provincias de Andalucía</h2>
+      <span class="text-xs text-slate-500">Haz clic para filtrar el directorio</span>
+    </div>
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {
+        provinciasList.map((p) => (
+          <button
+            type="button"
+            data-prov-card={p.cpro}
+            class="prov-quick-card card-editorial p-4 text-left transition hover:border-brand/50 hover:shadow-sm cursor-pointer"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-bold text-slate-900">{p.nombre}</span>
+              <span class="rounded bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-brand">
+                {p.cpro}
+              </span>
+            </div>
+            <p class="mt-2 text-xs font-semibold text-slate-800 tabular-nums">
+              {formatInt(p.pobTotal)} hab.
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+              {p.municipios} mun. · {formatEur(p.renta)} · Paro {formatDec1(p.tasaParo, '%')}
+            </p>
+          </button>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Principales ciudades -->
+  <section class="mt-8">
+    <div class="flex items-center justify-between">
+      <h2 class="text-base font-bold text-slate-900 sm:text-lg">Ciudades más pobladas</h2>
+      <span class="text-xs text-slate-500">Padrón INE ({and.anioPob})</span>
     </div>
     <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {
-        topMunicipios.map((m) => (
+        topCapitales.map((m) => (
           <a
-            href={municipioUrl(m.cod)}
+            href={municipioUrl(m.cod, base)}
             class="card-editorial group p-4 transition hover:border-brand/40 hover:shadow-sm"
           >
             <div class="flex items-start justify-between gap-2">
-              <span class="text-xs font-semibold text-slate-400 tabular-nums">#{m.rankPob}</span>
-              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+              <span class="text-xs font-semibold text-slate-400 tabular-nums">
+                #{m.rankPob} · {m.prov}
+              </span>
+              <span class="rounded bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-brand">
                 {m.cod}
               </span>
             </div>
@@ -131,14 +176,15 @@ const duelosSugeridos = [
     </div>
   </section>
 
+  <!-- Duelos rápidos -->
   <section class="mt-8">
     <h2 class="text-base font-bold text-slate-900 sm:text-lg">Duelos rápidos</h2>
     <div class="mt-3 flex flex-wrap gap-2">
       {
         duelosSugeridos.map((d) => (
           <a
-            href={compararUrl(d.a, d.b)}
-            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand hover:text-brand"
+            href={compararUrl(d.a, d.b, base)}
+            class="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand hover:text-brand"
           >
             {d.label}
             <span aria-hidden="true">→</span>
@@ -148,74 +194,84 @@ const duelosSugeridos = [
     </div>
   </section>
 
-  <section class="mt-8 card-editorial overflow-hidden">
-    <div class="flex flex-col gap-2 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 class="text-base font-bold text-slate-900">Todos los municipios de Cádiz ({municipios.length})</h2>
-        <p class="text-xs text-slate-500">Haz clic en cualquier fila para abrir su ficha completa.</p>
+  <!-- Directorio interactivo por provincia -->
+  <section
+    id="dir-section"
+    data-index-url={indexUrl}
+    data-base-url={base}
+    class="mt-8 card-editorial overflow-hidden"
+  >
+    <div class="flex flex-col gap-3 border-b border-outline-variant px-5 py-4">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">
+            Directorio de municipios de Andalucía ({formatInt(municipios.length)})
+          </h2>
+          <p id="dir-count-label" class="text-xs text-slate-500">
+            Mostrando los 50 municipios más poblados. Filtra por provincia o nombre para ver más.
+          </p>
+        </div>
+        <input
+          id="table-filter-input"
+          type="search"
+          placeholder="Filtrar por nombre o código INE..."
+          class="w-full rounded-lg border border-outline-variant bg-surface-muted px-3 py-1.5 text-xs text-slate-900 focus:border-brand focus:bg-white focus:outline-none sm:w-64"
+        />
       </div>
-      <input
-        id="table-filter-input"
-        type="search"
-        placeholder="Filtrar tabla..."
-        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-brand focus:bg-white focus:outline-none sm:w-56"
-      />
+
+      <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+        <button
+          type="button"
+          data-prov-filter="all"
+          class="prov-pill rounded-md bg-brand px-2.5 py-1 text-white cursor-pointer"
+        >
+          Todas ({municipios.length})
+        </button>
+        {
+          provinciasList.map((p) => (
+            <button
+              type="button"
+              data-prov-filter={p.cpro}
+              class="prov-pill rounded-md bg-surface-muted px-2.5 py-1 text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              {p.nombre} ({p.municipios})
+            </button>
+          ))
+        }
+      </div>
     </div>
+
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead class="border-b border-outline-variant bg-surface-muted/70 text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
             <th class="px-5 py-3">#</th>
             <th class="px-5 py-3">Municipio</th>
+            <th class="px-5 py-3">Provincia</th>
             <th class="px-5 py-3 text-right">Población</th>
-            <th class="px-5 py-3 text-right">Var. anual</th>
             <th class="px-5 py-3 text-right">Renta / pers.</th>
             <th class="px-5 py-3 text-right">Paro (%)</th>
             <th class="px-5 py-3 text-right">Densidad</th>
             <th class="px-5 py-3 text-right">Edad media</th>
           </tr>
         </thead>
-        <tbody id="municipios-table-body" class="divide-y divide-slate-100">
+        <tbody id="municipios-table-body" class="divide-y divide-slate-100 tabular-nums">
           {
-            municipios.map((m) => (
-              <tr
-                class="transition hover:bg-blue-50/40"
-                data-name={m.nombre.toLowerCase()}
-                data-cod={m.cod}
-              >
-                <td class="px-5 py-2.5 text-xs text-slate-400 tabular-nums">{m.rankPob}</td>
+            municipios.slice(0, 50).map((m) => (
+              <tr class="transition hover:bg-brand-soft/40">
+                <td class="px-5 py-2.5 text-xs text-slate-400">{m.rankPob}</td>
                 <td class="px-5 py-2.5 font-medium">
-                  <a href={municipioUrl(m.cod)} class="text-slate-900 hover:text-brand hover:underline">
+                  <a href={municipioUrl(m.cod, base)} class="text-slate-900 hover:text-brand hover:underline">
                     {m.nombre}
                   </a>
-                  <span class="ml-2 text-xs text-slate-400 tabular-nums">{m.cod}</span>
+                  <span class="ml-2 font-mono text-[11px] text-slate-400">{m.cod}</span>
                 </td>
-                <td class="px-5 py-2.5 text-right font-medium text-slate-900 tabular-nums">
-                  {formatInt(m.pob)}
-                </td>
-                <td
-                  class={`px-5 py-2.5 text-right text-xs font-semibold tabular-nums ${
-                    m.varPob !== null && m.varPob > 0
-                      ? 'text-accent'
-                      : m.varPob !== null && m.varPob < 0
-                        ? 'text-rose-600'
-                        : 'text-slate-400'
-                  }`}
-                >
-                  {formatSignedPct(m.varPob)}
-                </td>
-                <td class="px-5 py-2.5 text-right text-slate-700 tabular-nums">
-                  {formatEur(m.renta)}
-                </td>
-                <td class="px-5 py-2.5 text-right text-slate-700 tabular-nums">
-                  {formatDec1(m.tasaParo, '%')}
-                </td>
-                <td class="px-5 py-2.5 text-right text-slate-700 tabular-nums">
-                  {formatDec1(m.densidad, ' h/km²')}
-                </td>
-                <td class="px-5 py-2.5 text-right text-slate-700 tabular-nums">
-                  {formatDec1(m.edadMedia, ' a.')}
-                </td>
+                <td class="px-5 py-2.5 text-xs text-slate-500">{m.prov}</td>
+                <td class="px-5 py-2.5 text-right font-medium text-slate-900">{formatInt(m.pob)}</td>
+                <td class="px-5 py-2.5 text-right text-slate-700">{formatEur(m.renta)}</td>
+                <td class="px-5 py-2.5 text-right text-slate-700">{formatDec1(m.tasaParo, '%')}</td>
+                <td class="px-5 py-2.5 text-right text-slate-700">{formatDec1(m.densidad, ' h/km²')}</td>
+                <td class="px-5 py-2.5 text-right text-slate-700">{formatDec1(m.edadMedia, ' a.')}</td>
               </tr>
             ))
           }
@@ -225,22 +281,117 @@ const duelosSugeridos = [
   </section>
 
   <script>
+    interface IndexItem {
+      cod: string;
+      nombre: string;
+      cpro: string;
+      prov: string;
+      pob: number;
+      renta: number | null;
+      tasaParo: number | null;
+      densidad: number | null;
+      edadMedia: number | null;
+      rankPob: number;
+    }
+
+    const section = document.getElementById('dir-section');
     const filterInput = document.getElementById('table-filter-input') as HTMLInputElement | null;
     const tbody = document.getElementById('municipios-table-body');
-    if (filterInput && tbody) {
+    const countLabel = document.getElementById('dir-count-label');
+
+    if (section && filterInput && tbody) {
+      const indexUrl = section.dataset.indexUrl!;
+      const baseUrl = section.dataset.baseUrl || '/';
+      const normBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+
+      const intFmt = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
+      const dec1Fmt = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const eurFmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+      const fmtInt = (v: number | null) => (v == null ? 'N/D' : intFmt.format(Math.round(v)));
+      const fmtEur = (v: number | null) => (v == null ? 'N/D' : eurFmt.format(Math.round(v)));
+      const fmtDec1 = (v: number | null, s = '') => (v == null ? 'N/D' : `${dec1Fmt.format(v)}${s}`);
       const normalize = (s: string) =>
-        s
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .toLowerCase();
+        s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+      let allItems: IndexItem[] | null = null;
+      let activeProv = 'all';
+
+      async function loadAll(): Promise<IndexItem[]> {
+        if (allItems) return allItems;
+        const res = await fetch(indexUrl);
+        allItems = (await res.json()) as IndexItem[];
+        return allItems;
+      }
+
+      async function renderTable() {
+        const data = await loadAll();
+        const q = normalize(filterInput!.value);
+        let filtered = data;
+        if (activeProv !== 'all') {
+          filtered = filtered.filter((m) => m.cpro === activeProv);
+        }
+        if (q) {
+          filtered = filtered.filter(
+            (m) => normalize(m.nombre).includes(q) || m.cod.includes(q)
+          );
+        }
+
+        const limit = activeProv === 'all' && !q ? 50 : 200;
+        const slice = filtered.slice(0, limit);
+
+        if (countLabel) {
+          countLabel.textContent =
+            filtered.length > slice.length
+              ? `Mostrando ${slice.length} de ${filtered.length} municipios.`
+              : `Mostrando ${filtered.length} municipio${filtered.length === 1 ? '' : 's'}.`;
+        }
+
+        tbody!.innerHTML = slice
+          .map(
+            (m) => `
+            <tr class="transition hover:bg-brand-soft/40">
+              <td class="px-5 py-2.5 text-xs text-slate-400">${m.rankPob}</td>
+              <td class="px-5 py-2.5 font-medium">
+                <a href="${normBase}municipio/${m.cod}/" class="text-slate-900 hover:text-brand hover:underline">${m.nombre}</a>
+                <span class="ml-2 font-mono text-[11px] text-slate-400">${m.cod}</span>
+              </td>
+              <td class="px-5 py-2.5 text-xs text-slate-500">${m.prov}</td>
+              <td class="px-5 py-2.5 text-right font-medium text-slate-900">${fmtInt(m.pob)}</td>
+              <td class="px-5 py-2.5 text-right text-slate-700">${fmtEur(m.renta)}</td>
+              <td class="px-5 py-2.5 text-right text-slate-700">${fmtDec1(m.tasaParo, '%')}</td>
+              <td class="px-5 py-2.5 text-right text-slate-700">${fmtDec1(m.densidad, ' h/km²')}</td>
+              <td class="px-5 py-2.5 text-right text-slate-700">${fmtDec1(m.edadMedia, ' a.')}</td>
+            </tr>`
+          )
+          .join('');
+      }
+
+      function selectProvince(cpro: string) {
+        activeProv = cpro;
+        document.querySelectorAll<HTMLButtonElement>('.prov-pill').forEach((b) => {
+          const active = b.dataset.provFilter === cpro;
+          b.classList.toggle('bg-brand', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-surface-muted', !active);
+          b.classList.toggle('text-slate-600', !active);
+        });
+        renderTable().catch(() => {});
+      }
+
+      document.querySelectorAll<HTMLButtonElement>('.prov-pill').forEach((btn) => {
+        btn.addEventListener('click', () => selectProvince(btn.dataset.provFilter || 'all'));
+      });
+
+      document.querySelectorAll<HTMLButtonElement>('.prov-quick-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          selectProvince(card.dataset.provCard || 'all');
+          section.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
 
       filterInput.addEventListener('input', () => {
-        const q = normalize(filterInput.value.trim());
-        for (const row of Array.from(tbody.querySelectorAll('tr'))) {
-          const name = normalize(row.getAttribute('data-name') || '');
-          const cod = row.getAttribute('data-cod') || '';
-          row.classList.toggle('hidden', Boolean(q) && !name.includes(q) && !cod.includes(q));
-        }
+        renderTable().catch(() => {});
       });
     }
   </script>

@@ -12,6 +12,7 @@ export interface MunicipioIndexItem {
   tasaParo: number | null;
   densidad: number | null;
   rankPob: number;
+  rankProv: number;
 }
 
 export interface SeriePoblacionItem {
@@ -85,24 +86,27 @@ export interface MunicipioDetalle extends MunicipioIndexItem {
 
 export type ProvinciaData = Record<string, MunicipioDetalle>;
 
+export interface MediaTerritorial {
+  cpro: string;
+  nombre: string;
+  municipios: number;
+  pobTotal: number;
+  pobMedia: number;
+  varPob: number | null;
+  renta: number | null;
+  edadMedia: number | null;
+  vivPrincipalesPct: number | null;
+  tasaParo: number | null;
+  densidad: number | null;
+  anioPob: number;
+  anioRenta: number;
+  anioVivienda: number;
+  anioParo: number;
+}
+
 export interface MediasReferencia {
-  provincia: {
-    cpro: string;
-    nombre: string;
-    municipios: number;
-    pobTotal: number;
-    pobMedia: number;
-    varPob: number | null;
-    renta: number | null;
-    edadMedia: number | null;
-    vivPrincipalesPct: number | null;
-    tasaParo: number | null;
-    densidad: number | null;
-    anioPob: number;
-    anioRenta: number;
-    anioVivienda: number;
-    anioParo: number;
-  };
+  andalucia: MediaTerritorial;
+  provincias: Record<string, MediaTerritorial>;
   espana: {
     pobMedia: number;
     varPob: number | null;

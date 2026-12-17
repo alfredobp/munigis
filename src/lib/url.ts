@@ -25,3 +25,13 @@ export function compararUrl(
   }
   return root;
 }
+
+export function mapaUrl(
+  params?: Record<string, string>,
+  base?: string,
+): string {
+  const root = withBase("mapa/", base);
+  if (!params || Object.keys(params).length === 0) return root;
+  const qs = new URLSearchParams(params).toString();
+  return `${root}?${qs}`;
+}

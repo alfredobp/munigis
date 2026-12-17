@@ -8,12 +8,22 @@ import type {
 } from "./types";
 
 const DATA_DIR = path.resolve(process.cwd(), "public/data");
-
 const IS_PROD = import.meta.env.PROD;
+
+const CPROS_ANDALUCIA = [
+  "04",
+  "11",
+  "14",
+  "18",
+  "21",
+  "23",
+  "29",
+  "41",
+] as const;
 
 let cachedIndex: MunicipioIndexItem[] | null = null;
 let cachedMedias: MediasReferencia | null = null;
-let cachedProvincia11: ProvinciaData | null = null;
+const cachedProvincias = new Map<string, ProvinciaData>();
 
 export function loadIndexMunicipios(): MunicipioIndexItem[] {
   if (!IS_PROD || !cachedIndex) {
@@ -37,19 +47,28 @@ export function loadMediasReferencia(): MediasReferencia {
   return cachedMedias;
 }
 
-export function loadProvinciaCadiz(): ProvinciaData {
-  if (!IS_PROD || !cachedProvincia11) {
-    const raw = fs.readFileSync(
-      path.join(DATA_DIR, "provincias/11.json"),
-      "utf-8",
-    );
-    cachedProvincia11 = JSON.parse(raw) as ProvinciaData;
+export function loadProvincia(cpro: string): ProvinciaData {
+  if (!IS_PROD || !cachedProvincias.has(cpro)) {
+    const filePath = path.join(DATA_DIR, `provincias/${cpro}.json`);
+    if (!fs.existsSync(filePath)) return {};
+    const raw = fs.readFileSync(filePath, "utf-8");
+    cachedProvincias.set(cpro, JSON.parse(raw) as ProvinciaData);
   }
-  return cachedProvincia11;
+  return cachedProvincias.get(cpro)!;
+}
+
+export function loadAllMunicipios(): MunicipioDetalle[] {
+  const all: MunicipioDetalle[] = [];
+  for (const cpro of CPROS_ANDALUCIA) {
+    const pData = loadProvincia(cpro);
+    all.push(...Object.values(pData));
+  }
+  return all;
 }
 
 export function loadMunicipioByCod(
   codIne: string,
 ): MunicipioDetalle | undefined {
-  return loadProvinciaCadiz()[codIne];
+  const cpro = codIne.slice(0, 2);
+  return loadProvincia(cpro)[codIne];
 }

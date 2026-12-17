@@ -1,9 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
+  loadAllMunicipios,
   loadIndexMunicipios,
   loadMediasReferencia,
-  loadProvinciaCadiz,
 } from '../../lib/data';
 import {
   formatDec1,
@@ -17,8 +17,7 @@ import { compararUrl, municipioUrl, withBase } from '../../lib/url';
 import type { MunicipioDetalle } from '../../lib/types';
 
 export function getStaticPaths() {
-  const provincia = loadProvinciaCadiz();
-  return Object.values(provincia).map((muni) => ({
+  return loadAllMunicipios().map((muni) => ({
     params: { codIne: muni.cod },
     props: { muni },
   }));
@@ -31,16 +30,17 @@ interface Props {
 const { muni } = Astro.props;
 const indice = loadIndexMunicipios();
 const medias = loadMediasReferencia();
+const mediaProv = medias.provincias[muni.cpro] ?? medias.andalucia;
 
 const claves = generarClavesAutomaticas(muni, medias);
 const gemelos = calcularMunicipiosGemelos(muni, indice, 3);
-const rivalSugerido = gemelos[0]?.municipio.cod ?? (muni.cod === '11032' ? '11027' : '11032');
+const rivalSugerido = gemelos[0]?.municipio.cod ?? (muni.cod === '41091' ? '29067' : '41091');
 
-const deltaRentaProv = formatDelta(muni.renta, medias.provincia.renta, 'eur');
-const deltaEdadProv = formatDelta(muni.edadMedia, medias.provincia.edadMedia, 'anios');
+const deltaRentaProv = formatDelta(muni.renta, mediaProv.renta, 'eur');
+const deltaEdadProv = formatDelta(muni.edadMedia, mediaProv.edadMedia, 'anios');
 const diffParoVal =
-  muni.tasaParo !== null && medias.provincia.tasaParo !== null
-    ? muni.tasaParo - medias.provincia.tasaParo
+  muni.tasaParo !== null && mediaProv.tasaParo !== null
+    ? muni.tasaParo - mediaProv.tasaParo
     : null;
 const deltaParoText =
   diffParoVal !== null
@@ -55,8 +55,8 @@ const deltaParoTone =
         ? 'negative'
         : 'neutral';
 
-// Barras de progreso proporcionales para las 4 tarjetas KPI
-const maxPobProv = Math.max(...indice.map((m) => m.pob), 1);
+const indiceProv = indice.filter((m) => m.cpro === muni.cpro);
+const maxPobProv = Math.max(...indiceProv.map((m) => m.pob), 1);
 const barPobPct = Math.max(
   8,
   Math.min(100, Math.round((Math.log10(Math.max(muni.pob, 10)) / Math.log10(maxPobProv)) * 100))
@@ -71,7 +71,6 @@ const barEdadPct = muni.edadMedia
   ? Math.max(15, Math.min(100, Math.round((muni.edadMedia / 60) * 100)))
   : 0;
 
-// Datos ampliados IECA SIMA
 const ieca = muni.ieca;
 const saldoVegetativo =
   ieca?.nacimientos != null && ieca?.defunciones != null
@@ -86,16 +85,14 @@ const totalTransacciones =
     ? (ieca?.transaccionesNueva ?? 0) + (ieca?.transaccionesSegundaMano ?? 0)
     : null;
 
-// Variación acumulada de la serie de población
 const seriePob = muni.seriePoblacion;
 const anioIni = seriePob[0]?.anio ?? 2017;
-const anioFin = seriePob[seriePob.length - 1]?.anio ?? medias.provincia.anioPob;
+const anioFin = seriePob[seriePob.length - 1]?.anio ?? mediaProv.anioPob;
 const varAcumPob =
   seriePob.length >= 2 && seriePob[0].total > 0
     ? ((seriePob[seriePob.length - 1].total - seriePob[0].total) / seriePob[0].total) * 100
     : null;
 
-// Agrupación de pirámide en 6 grandes tramos limpios
 const sumBuckets = (labels: string[]) => {
   let hombres = 0;
   let mujeres = 0;
@@ -129,11 +126,13 @@ const vivSecPct = viv && viv.totales > 0 ? (viv.secundarias / viv.totales) * 100
 const vivVacPct = viv && viv.totales > 0 ? (viv.vacias / viv.totales) * 100 : null;
 
 const base = import.meta.env.BASE_URL;
-const geoUrl = withBase('data/cadiz-municipios.geojson', base);
+const geoUrl = withBase(`data/geo/${muni.cpro}.geojson`, base);
 const indexUrl = withBase('data/index-municipios.json', base);
 
 const chartPayload = {
   cod: muni.cod,
+  cpro: muni.cpro,
+  prov: muni.prov,
   nombre: muni.nombre,
   seriePoblacion: muni.seriePoblacion,
   serieRenta: muni.serieRenta,
@@ -153,17 +152,16 @@ const chartPayload = {
 ---
 
 <BaseLayout
-  title={`${muni.nombre} (${muni.cod}) | DataMuni Cádiz`}
-  description={`Datos oficiales del INE e IECA (SIMA) para ${muni.nombre} (Cádiz): ${formatInt(muni.pob)} habitantes, renta media ${formatEur(muni.renta)}, paro ${formatDec1(muni.tasaParo, '%')}.`}
+  title={`${muni.nombre} (${muni.prov}) | DataMuni Andalucía`}
+  description={`Datos oficiales del INE e IECA (SIMA) para ${muni.nombre} (${muni.prov}, Andalucía): ${formatInt(muni.pob)} habitantes, renta media ${formatEur(muni.renta)}, paro ${formatDec1(muni.tasaParo, '%')}.`}
 >
-  <!-- Breadcrumb + Hero editorial -->
   <section class="pb-5">
     <nav aria-label="Ruta territorial" class="flex items-center gap-1.5 text-xs text-slate-500">
       <a href={withBase('', base)} class="hover:text-brand hover:underline">España</a>
       <span aria-hidden="true" class="text-slate-300">›</span>
-      <span>Andalucía</span>
+      <a href={withBase('', base)} class="hover:text-brand hover:underline">Andalucía</a>
       <span aria-hidden="true" class="text-slate-300">›</span>
-      <a href={withBase('', base)} class="hover:text-brand hover:underline">Cádiz</a>
+      <span>{muni.prov}</span>
       <span aria-hidden="true" class="text-slate-300">›</span>
       <span class="font-semibold text-slate-800">{muni.nombre}</span>
     </nav>
@@ -189,11 +187,11 @@ const chartPayload = {
                 clip-rule="evenodd"
               />
             </svg>
-            {muni.rankPob}.º municipio más poblado de Cádiz
+            {muni.rankProv}.º municipio más poblado de {muni.prov}
           </span>
           <span class="text-slate-300">·</span>
           <span>
-            Fuentes oficiales: INE ({medias.provincia.anioPob}) · IECA SIMA ({medias.provincia.anioParo})
+            #{muni.rankPob} en Andalucía · INE ({mediaProv.anioPob}) · IECA SIMA ({mediaProv.anioParo})
           </span>
         </p>
       </div>
@@ -216,7 +214,7 @@ const chartPayload = {
     </div>
   </section>
 
-  <!-- Grid 4 Tarjetas KPI (Población, Renta, Paro IECA, Edad media) -->
+  <!-- 4 Tarjetas KPI -->
   <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <article class="card-editorial p-5">
       <div class="flex items-center justify-between gap-2">
@@ -238,7 +236,7 @@ const chartPayload = {
       </p>
       <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
         <p class="text-[11px] text-slate-500 tabular-nums">
-          Media provincial: {formatInt(medias.provincia.pobMedia)}
+          Media {muni.prov}: {formatInt(mediaProv.pobMedia)}
         </p>
         <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
           <div class="h-full rounded-full bg-brand" style={`width: ${barPobPct}%`}></div>
@@ -269,7 +267,7 @@ const chartPayload = {
           {
             rentaSobreNacPct !== null
               ? `${rentaSobreNacPct}% de la media nacional (${formatEur(medias.espana.renta)})`
-              : `Media Cádiz: ${formatEur(medias.provincia.renta)}`
+              : `Media ${muni.prov}: ${formatEur(mediaProv.renta)}`
           }
         </p>
         <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
@@ -298,7 +296,7 @@ const chartPayload = {
       </p>
       <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
         <p class="text-[11px] text-slate-500 tabular-nums">
-          Media Cádiz: {formatDec1(medias.provincia.tasaParo, '%')} · IECA ({medias.provincia.anioParo})
+          Media {muni.prov}: {formatDec1(mediaProv.tasaParo, '%')} · IECA ({mediaProv.anioParo})
         </p>
         <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
           <div class="h-full rounded-full bg-accent" style={`width: ${barParoPct}%`}></div>
@@ -326,7 +324,7 @@ const chartPayload = {
       </p>
       <div class="mt-3.5 border-t border-outline-variant/70 pt-2.5">
         <p class="text-[11px] text-slate-500 tabular-nums">
-          Media Cádiz: {formatDec1(medias.provincia.edadMedia, ' a.')} · España: {formatDec1(medias.espana.edadMedia, ' a.')}
+          {muni.prov}: {formatDec1(mediaProv.edadMedia, ' a.')} · España: {formatDec1(medias.espana.edadMedia, ' a.')}
         </p>
         <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
           <div class="h-full rounded-full bg-slate-700" style={`width: ${barEdadPct}%`}></div>
@@ -337,7 +335,6 @@ const chartPayload = {
 
   <!-- Bento Grid 2 Columnas -->
   <section class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-    <!-- COLUMNA IZQUIERDA (7 cols) -->
     <div class="space-y-5 lg:col-span-7">
       <article class="card-editorial p-5">
         <div class="flex items-center justify-between">
@@ -454,7 +451,7 @@ const chartPayload = {
                   </ul>
                 </div>
               ) : (
-                <div class="mt-3 flex h-44 items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-muted p-4 text-center text-xs text-slate-500">
+                <div class="mt-3 flex h-36 items-center justify-center rounded-xl border border-dashed border-outline-variant bg-surface-muted p-4 text-center text-xs text-slate-500">
                   Dato no disponible (N/D) para municipios de menos de 2.000 habitantes.
                 </div>
               )
@@ -467,16 +464,15 @@ const chartPayload = {
       </div>
     </div>
 
-    <!-- COLUMNA DERECHA (5 cols) -->
     <div class="space-y-5 lg:col-span-5">
       <article class="card-editorial p-5">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Entorno provincial · Cádiz</h2>
+            <h2 class="text-base font-bold text-slate-900">Entorno provincial · {muni.prov}</h2>
             <p class="text-xs text-slate-500">Mapa coroplético interactivo (clic en vecinos)</p>
           </div>
           <span class="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand tabular-nums">
-            {medias.provincia.municipios} municipios
+            {mediaProv.municipios} municipios
           </span>
         </div>
 
@@ -521,7 +517,7 @@ const chartPayload = {
           <div>
             <h2 class="text-base font-bold text-slate-900">Municipios gemelos</h2>
             <p class="text-xs text-slate-500">
-              Más parecidos en Cádiz por estructura socioeconómica
+              Más parecidos en Andalucía por estructura socioeconómica
             </p>
           </div>
           <span class="text-brand" aria-hidden="true">❖</span>
@@ -545,8 +541,8 @@ const chartPayload = {
                     <p class="truncate text-sm font-semibold text-slate-900 hover:text-brand">
                       {g.nombre}
                     </p>
-                    <p class="text-[11px] text-slate-500 tabular-nums">
-                      {formatInt(g.pob)} hab. · {formatEur(g.renta)} · Paro {formatDec1(g.tasaParo, '%')}
+                    <p class="truncate text-[11px] text-slate-500 tabular-nums">
+                      {g.prov} · {formatInt(g.pob)} hab. · {formatEur(g.renta)}
                     </p>
                   </div>
                 </a>
@@ -575,7 +571,7 @@ const chartPayload = {
     </div>
   </section>
 
-  <!-- Bloque ampliado IECA SIMA: Economía, empleo, hacienda y territorio -->
+  <!-- Bloque IECA SIMA -->
   {
     ieca && (
       <section class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -630,7 +626,7 @@ const chartPayload = {
                 Densidad: <strong>{formatDec1(muni.densidad, ' hab/km²')}</strong>
               </p>
               <p class="text-[11px] text-slate-500 tabular-nums">
-                Altitud {formatInt(ieca.altitudM)} m · {formatDec1(ieca.distanciaCapitalKm, ' km')} a Cádiz
+                Altitud {formatInt(ieca.altitudM)} m · {formatDec1(ieca.distanciaCapitalKm, ' km')} a capital
               </p>
             </div>
 
@@ -722,6 +718,8 @@ const chartPayload = {
 
     interface Payload {
       cod: string;
+      cpro: string;
+      prov: string;
       nombre: string;
       seriePoblacion: Array<{ anio: number; total: number }>;
       serieRenta: Array<{ anio: number; persona: number | null; hogar: number | null }>;
@@ -735,6 +733,7 @@ const chartPayload = {
 
     interface IndexItem {
       cod: string;
+      cpro: string;
       nombre: string;
       pob: number;
       renta: number | null;
@@ -925,7 +924,7 @@ const chartPayload = {
               top: '39%',
               style: {
                 text: intFmt.format(data.viviendas.totales),
-                fontSize: 15,
+                fontSize: 14,
                 fontWeight: 700,
                 fill: '#0F172A',
                 fontFamily: 'Inter, sans-serif',
@@ -947,7 +946,7 @@ const chartPayload = {
             {
               name: 'Viviendas',
               type: 'pie',
-              radius: ['62%', '84%'],
+              radius: ['62%', '85%'],
               center: ['50%', '50%'],
               label: { show: false },
               itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
@@ -1023,21 +1022,23 @@ const chartPayload = {
         });
       }
 
-      // 4. Mapa coroplético (Renta / Paro / Densidad / Población)
+      // 4. Mapa coroplético de la provincia correspondiente
       const mapEl = document.getElementById('chart-mapa');
       if (mapEl) {
         const mapChart = echarts.init(mapEl);
         observeResize(mapEl, mapChart);
-        mapChart.showLoading({ color: '#1D4ED8', text: 'Cargando mapa...' });
+        mapChart.showLoading({ color: '#1D4ED8', text: `Cargando mapa de ${data.prov}...` });
 
         Promise.all([
           fetch(data.geoUrl).then((r) => r.json()),
           fetch(data.indexUrl).then((r) => r.json() as Promise<IndexItem[]>),
         ])
-          .then(([geoJson, idx]) => {
+          .then(([geoJson, allIdx]) => {
             mapChart.hideLoading();
-            echarts.registerMap('cadiz', geoJson);
+            const mapName = `prov_${data.cpro}`;
+            echarts.registerMap(mapName, geoJson);
 
+            const idx = allIdx.filter((m) => m.cpro === data.cpro);
             const codByName = new Map(idx.map((m) => [m.nombre, m.cod]));
             const normBase = data.baseUrl.endsWith('/') ? data.baseUrl : `${data.baseUrl}/`;
 
@@ -1098,9 +1099,9 @@ const chartPayload = {
                 },
                 series: [
                   {
-                    name: 'Cádiz',
+                    name: data.prov,
                     type: 'map',
-                    map: 'cadiz',
+                    map: mapName,
                     roam: true,
                     emphasis: {
                       label: { show: false },

@@ -1,0 +1,913 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { INDICATORS, PROVINCIAS_OPTIONS } from '../lib/map-editor/indicators';
+import { PALETTES } from '../lib/map-editor/classification';
+
+const base = import.meta.env.BASE_URL;
+const groups = ['Demografía y renta', 'Economía y territorio (IECA)', 'Índices compuestos'] as const;
+---
+
+<BaseLayout
+  title="Editor de Mapas de Coropletas | DataMuni Andalucía"
+  description="Crea, personaliza, filtra y exporta mapas coropléticos interactivos de los 785 municipios de Andalucía con datos oficiales del INE e IECA (SIMA)."
+>
+  <div id="map-editor-root" data-base-url={base}>
+    <!-- Cabecera editorial del estudio -->
+    <section id="editor-hero" class="pb-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand"
+          >
+            Estudio Cartográfico · 785 municipios
+          </span>
+          <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Editor de Mapas de Coropletas
+          </h1>
+          <p class="mt-1 text-sm text-slate-500">
+            Visualiza indicadores oficiales del INE e IECA (SIMA), crea índices compuestos o pega tu propio CSV y exporta en PNG de alta resolución.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-reset-zoom"
+            type="button"
+            class="rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand cursor-pointer"
+          >
+            Restablecer vista
+          </button>
+          <button
+            id="btn-copy-link"
+            type="button"
+            class="rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand cursor-pointer"
+          >
+            Copiar enlace
+          </button>
+          <button
+            id="btn-copy-embed"
+            type="button"
+            class="rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand cursor-pointer"
+          >
+            Copiar iframe
+          </button>
+          <button
+            id="btn-export-csv"
+            type="button"
+            class="rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand cursor-pointer"
+          >
+            CSV
+          </button>
+          <button
+            id="btn-export-png"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-dark cursor-pointer"
+          >
+            Descargar PNG (2x)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Layout principal: Sidebar de controles + Lienzo y estadísticas -->
+    <section id="editor-grid" class="editor-grid">
+      <!-- SIDEBAR DE CONTROLES -->
+      <aside id="editor-sidebar" class="card-editorial min-w-0 p-5 space-y-5">
+        <!-- 1. Ámbito territorial -->
+        <div>
+          <label for="ctrl-scope" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            1. Ámbito geográfico
+          </label>
+          <select
+            id="ctrl-scope"
+            class="mt-1.5 w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm font-medium text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+          >
+            {
+              PROVINCIAS_OPTIONS.map((opt) => (
+                <option value={opt.code}>{opt.label}</option>
+              ))
+            }
+          </select>
+        </div>
+
+        <!-- 2. Indicador -->
+        <div>
+          <label for="ctrl-metric" class="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            2. Indicador a representar
+          </label>
+          <select
+            id="ctrl-metric"
+            class="mt-1.5 w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm font-medium text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+          >
+            {
+              groups.map((grp) => (
+                <optgroup label={grp}>
+                  {INDICATORS.filter((i) => i.group === grp).map((ind) => (
+                    <option value={ind.id}>{ind.label}</option>
+                  ))}
+                </optgroup>
+              ))
+            }
+            <optgroup label="Personalizado">
+              <option value="custom">Pegar datos propios (CSV / Excel)…</option>
+            </optgroup>
+          </select>
+          <p id="ctrl-metric-desc" class="mt-1.5 text-[11px] leading-relaxed text-slate-500"></p>
+
+          <!-- Panel CSV propio -->
+          <div id="custom-csv-panel" class="hidden mt-3 rounded-xl border border-outline-variant bg-surface p-3">
+            <label for="ctrl-csv" class="block text-[11px] font-semibold text-slate-700">
+              Pega 2 columnas: <code class="font-mono text-brand">codIne, valor</code> o <code class="font-mono text-brand">municipio, valor</code>
+            </label>
+            <textarea
+              id="ctrl-csv"
+              rows="5"
+              placeholder={"11032, 85\n29067, 94\nSevilla, 91\nEl Puerto de Santa María, 78"}
+              class="mt-1.5 w-full rounded-lg border border-outline-variant bg-white p-2 font-mono text-xs text-slate-800 focus:border-brand focus:outline-none"
+            ></textarea>
+            <p id="ctrl-csv-status" class="mt-1 text-[11px] text-slate-500">
+              Separadores admitidos: coma, punto y coma o tabulador (Excel).
+            </p>
+          </div>
+        </div>
+
+        <!-- 3. Escala y paleta -->
+        <div class="border-t border-outline-variant/80 pt-4 space-y-3.5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            3. Clasificación y colores
+          </p>
+
+          <div>
+            <label for="ctrl-scale" class="block text-xs font-medium text-slate-700">
+              Método de escala
+            </label>
+            <select
+              id="ctrl-scale"
+              class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+            >
+              <option value="quantile">Cuantiles (5 clases equilibradas)</option>
+              <option value="p5p95">Continua P5–P95 (sin outliers)</option>
+              <option value="continuous">Continua (mínimo a máximo)</option>
+              <option value="equal">Intervalos iguales (5 clases)</option>
+              <option value="diverging">Divergente (centrada en 0)</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="block text-xs font-medium text-slate-700">Paleta cartográfica</span>
+            <div id="ctrl-palettes" class="mt-1.5 grid grid-cols-2 gap-2">
+              {
+                PALETTES.map((pal) => (
+                  <button
+                    type="button"
+                    data-palette={pal.id}
+                    class="palette-btn flex flex-col gap-1 rounded-lg border border-outline-variant bg-surface p-2 text-left transition hover:border-brand/50 cursor-pointer"
+                  >
+                    <span class="text-[11px] font-semibold text-slate-700">{pal.label}</span>
+                    <span class="flex h-2.5 w-full overflow-hidden rounded-sm">
+                      {pal.colors.map((c) => (
+                        <span class="flex-1" style={`background-color: ${c}`} />
+                      ))}
+                    </span>
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="ctrl-reverse" type="checkbox" class="rounded border-outline text-brand" />
+              Invertir paleta
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="ctrl-diff" type="checkbox" class="rounded border-outline text-brand" />
+              Modo brecha (vs. media)
+            </label>
+          </div>
+        </div>
+
+        <!-- 4. Filtros y estilo -->
+        <div class="border-t border-outline-variant/80 pt-4 space-y-3">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            4. Filtros y diseño
+          </p>
+
+          <div>
+            <label for="ctrl-min-pob" class="block text-xs font-medium text-slate-700">
+              Filtro de población mínima
+            </label>
+            <select
+              id="ctrl-min-pob"
+              class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+            >
+              <option value="0">Todos los municipios</option>
+              <option value="1000">Más de 1.000 hab.</option>
+              <option value="5000">Más de 5.000 hab.</option>
+              <option value="20000">Más de 20.000 hab.</option>
+              <option value="50000">Más de 50.000 hab.</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="ctrl-title" class="block text-xs font-medium text-slate-700">
+              Título personalizado (opcional)
+            </label>
+            <input
+              id="ctrl-title"
+              type="text"
+              placeholder="Ej. Renta neta municipal en Andalucía"
+              class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="ctrl-subtitle" class="block text-xs font-medium text-slate-700">
+              Subtítulo (opcional)
+            </label>
+            <input
+              id="ctrl-subtitle"
+              type="text"
+              placeholder="Ej. Datos oficiales INE · IECA (2024–2026)"
+              class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs text-slate-900 focus:border-brand focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <label for="ctrl-bw" class="text-xs font-medium text-slate-700">
+              Grosor de borde (<span id="ctrl-bw-val" class="tabular-nums">0.6</span> px)
+            </label>
+            <input
+              id="ctrl-bw"
+              type="range"
+              min="0"
+              max="2"
+              step="0.2"
+              value="0.6"
+              class="w-32 accent-brand"
+            />
+          </div>
+        </div>
+      </aside>
+
+      <!-- LIENZO Y ESTADÍSTICAS -->
+      <div id="editor-stage" class="min-w-0 space-y-5">
+        <article class="card-editorial overflow-hidden bg-white">
+          <div id="map-canvas-wrap" class="relative w-full">
+            <div id="editor-map-canvas" class="editor-map-canvas"></div>
+          </div>
+          <div
+            id="editor-canvas-footer"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/70 bg-surface px-4 py-2.5 text-[11px] text-slate-500"
+          >
+            <span>Rueda del ratón para zoom · Arrastra para mover · Clic en municipio para abrir su ficha</span>
+            <span id="editor-coverage-pill" class="font-semibold text-slate-700 tabular-nums">Cargando…</span>
+          </div>
+        </article>
+
+        <!-- Resumen estadístico en vivo + Top/Bottom 5 -->
+        <article id="editor-stats-card" class="card-editorial p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-900">Resumen estadístico del ámbito</h2>
+            <span id="stats-scope-label" class="rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+              Toda Andalucía
+            </span>
+          </div>
+
+          <div id="stats-summary-grid" class="stats-summary-grid mt-3 tabular-nums">
+            <div class="rounded-xl border border-outline-variant bg-surface p-3">
+              <span class="block text-[11px] text-slate-500">Mínimo</span>
+              <span id="stat-min" class="mt-0.5 block text-sm font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl border border-outline-variant bg-surface p-3">
+              <span class="block text-[11px] text-slate-500">Mediana</span>
+              <span id="stat-median" class="mt-0.5 block text-sm font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl border border-outline-variant bg-surface p-3">
+              <span class="block text-[11px] text-slate-500">Media</span>
+              <span id="stat-mean" class="mt-0.5 block text-sm font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl border border-outline-variant bg-surface p-3">
+              <span class="block text-[11px] text-slate-500">Máximo</span>
+              <span id="stat-max" class="mt-0.5 block text-sm font-bold text-slate-900">—</span>
+            </div>
+            <div class="rounded-xl border border-outline-variant bg-surface p-3 col-span-2 sm:col-span-1">
+              <span class="block text-[11px] text-slate-500">Con dato</span>
+              <span id="stat-cov" class="mt-0.5 block text-sm font-bold text-slate-900">—</span>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <h3 class="text-xs font-bold uppercase tracking-wide text-accent">Top 5 valores más altos</h3>
+              <ol id="stats-top5" class="mt-2 space-y-1.5 text-xs tabular-nums"></ol>
+            </div>
+            <div class="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <h3 class="text-xs font-bold uppercase tracking-wide text-slate-600">5 valores más bajos</h3>
+              <ol id="stats-bottom5" class="mt-2 space-y-1.5 text-xs tabular-nums"></ol>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <style>
+    .editor-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (min-width: 1024px) {
+      .editor-grid {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+    }
+
+    .editor-map-canvas {
+      width: 100%;
+      height: 440px;
+    }
+
+    @media (min-width: 640px) {
+      .editor-map-canvas {
+        height: 560px;
+      }
+    }
+
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 640px) {
+      .stats-summary-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+  </style>
+
+  <script>
+    import { echarts, observeResize } from '../lib/echarts-client';
+    import type { MunicipioDetalle, MunicipioIndexItem, ProvinciaData } from '../lib/types';
+    import {
+      computeCompositeValues,
+      fmtDec1,
+      fmtInt,
+      getIndicatorById,
+      parseCustomCsv,
+      PROVINCIAS_OPTIONS,
+      type PaletteId,
+      type ScaleMode,
+    } from '../lib/map-editor/indicators';
+    import {
+      buildVisualMapConfig,
+      computeStats,
+      getPaletteColors,
+    } from '../lib/map-editor/classification';
+    import {
+      parseStateFromSearch,
+      serializeStateToUrl,
+      type MapEditorState,
+    } from '../lib/map-editor/url-state';
+
+    const ALL_CPROS = ['04', '11', '14', '18', '21', '23', '29', '41'] as const;
+
+    const root = document.getElementById('map-editor-root');
+    const canvasEl = document.getElementById('editor-map-canvas');
+
+    if (root && canvasEl) {
+      const rawBase = root.dataset.baseUrl || '/';
+      const normBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+
+      const state: MapEditorState = parseStateFromSearch(window.location.search);
+
+      // Modo embed limpio para <iframe>
+      if (state.embed) {
+        document.querySelector('header')?.classList.add('hidden');
+        document.querySelector('footer')?.classList.add('hidden');
+        document.getElementById('editor-hero')?.classList.add('hidden');
+        document.getElementById('editor-sidebar')?.classList.add('hidden');
+        document.getElementById('editor-stats-card')?.classList.add('hidden');
+        document.getElementById('editor-canvas-footer')?.classList.add('hidden');
+        const mainEl = document.querySelector('main');
+        if (mainEl) {
+          mainEl.className = 'w-full h-screen p-0 m-0 max-w-none';
+        }
+        const stageEl = document.getElementById('editor-stage');
+        if (stageEl) stageEl.className = 'w-full h-screen';
+        const gridEl = document.getElementById('editor-grid');
+        if (gridEl) gridEl.className = 'w-full h-screen';
+        canvasEl.className = 'w-full h-screen';
+      }
+
+      // Controles DOM
+      const ctrlScope = document.getElementById('ctrl-scope') as HTMLSelectElement;
+      const ctrlMetric = document.getElementById('ctrl-metric') as HTMLSelectElement;
+      const ctrlMetricDesc = document.getElementById('ctrl-metric-desc')!;
+      const customCsvPanel = document.getElementById('custom-csv-panel')!;
+      const ctrlCsv = document.getElementById('ctrl-csv') as HTMLTextAreaElement;
+      const ctrlCsvStatus = document.getElementById('ctrl-csv-status')!;
+      const ctrlScale = document.getElementById('ctrl-scale') as HTMLSelectElement;
+      const ctrlReverse = document.getElementById('ctrl-reverse') as HTMLInputElement;
+      const ctrlDiff = document.getElementById('ctrl-diff') as HTMLInputElement;
+      const ctrlMinPob = document.getElementById('ctrl-min-pob') as HTMLSelectElement;
+      const ctrlTitle = document.getElementById('ctrl-title') as HTMLInputElement;
+      const ctrlSubtitle = document.getElementById('ctrl-subtitle') as HTMLInputElement;
+      const ctrlBw = document.getElementById('ctrl-bw') as HTMLInputElement;
+      const ctrlBwVal = document.getElementById('ctrl-bw-val')!;
+      const coveragePill = document.getElementById('editor-coverage-pill')!;
+
+      // Caches en cliente
+      let indexData: MunicipioIndexItem[] | null = null;
+      const geoCache = new Map<string, { type: string; features: unknown[] }>();
+      const provDetailCache = new Map<string, ProvinciaData>();
+      const registeredMaps = new Set<string>();
+      let customValues = new Map<string, number>();
+      let latestRenderedRows: Array<{ cod: string; nombre: string; prov: string; pob: number; value: number | null }> = [];
+
+      const chart = echarts.init(canvasEl);
+      observeResize(canvasEl, chart);
+
+      // Sincronizar UI inicial desde state
+      function syncControlsFromState() {
+        ctrlScope.value = state.scope;
+        ctrlMetric.value = state.metric;
+        ctrlScale.value = state.scale;
+        ctrlReverse.checked = state.reverse;
+        ctrlDiff.checked = state.diffMode;
+        ctrlMinPob.value = String(state.minPob);
+        ctrlTitle.value = state.title;
+        ctrlSubtitle.value = state.subtitle;
+        ctrlBw.value = String(state.borderWidth);
+        ctrlBwVal.textContent = String(state.borderWidth);
+        customCsvPanel.classList.toggle('hidden', state.metric !== 'custom');
+
+        document.querySelectorAll<HTMLButtonElement>('.palette-btn').forEach((btn) => {
+          const active = btn.dataset.palette === state.palette;
+          btn.classList.toggle('border-brand', active);
+          btn.classList.toggle('ring-2', active);
+          btn.classList.toggle('ring-brand/20', active);
+          btn.classList.toggle('bg-white', active);
+        });
+      }
+
+      async function ensureIndex(): Promise<MunicipioIndexItem[]> {
+        if (!indexData) {
+          const res = await fetch(`${normBase}data/index-municipios.json`);
+          indexData = (await res.json()) as MunicipioIndexItem[];
+        }
+        return indexData;
+      }
+
+      async function ensureGeo(scope: string): Promise<string> {
+        const mapKey = `datamuni_${scope}`;
+        if (registeredMaps.has(mapKey)) return mapKey;
+
+        if (scope === 'andalucia') {
+          const parts = await Promise.all(
+            ALL_CPROS.map(async (cpro) => {
+              if (!geoCache.has(cpro)) {
+                const r = await fetch(`${normBase}data/geo/${cpro}.geojson`);
+                geoCache.set(cpro, await r.json());
+              }
+              return geoCache.get(cpro)!;
+            })
+          );
+          const merged = {
+            type: 'FeatureCollection',
+            features: parts.flatMap((g) => g.features),
+          };
+          echarts.registerMap(mapKey, merged as never);
+        } else {
+          if (!geoCache.has(scope)) {
+            const r = await fetch(`${normBase}data/geo/${scope}.geojson`);
+            geoCache.set(scope, await r.json());
+          }
+          echarts.registerMap(mapKey, geoCache.get(scope)! as never);
+        }
+
+        registeredMaps.add(mapKey);
+        return mapKey;
+      }
+
+      async function ensureProvinceDetails(scope: string): Promise<Map<string, MunicipioDetalle>> {
+        const needed = scope === 'andalucia' ? [...ALL_CPROS] : [scope];
+        await Promise.all(
+          needed.map(async (cpro) => {
+            if (!provDetailCache.has(cpro)) {
+              const r = await fetch(`${normBase}data/provincias/${cpro}.json`);
+              provDetailCache.set(cpro, (await r.json()) as ProvinciaData);
+            }
+          })
+        );
+        const merged = new Map<string, MunicipioDetalle>();
+        for (const cpro of needed) {
+          const pData = provDetailCache.get(cpro) || {};
+          for (const [cod, det] of Object.entries(pData)) merged.set(cod, det);
+        }
+        return merged;
+      }
+
+      function getScopeLabel(scope: string): string {
+        return PROVINCIAS_OPTIONS.find((p) => p.code === scope)?.label ?? 'Andalucía';
+      }
+
+      async function renderMap() {
+        chart.showLoading({ color: '#1D4ED8', text: 'Cargando cartografía y datos…' });
+
+        try {
+          const allIndex = await ensureIndex();
+          const mapKey = await ensureGeo(state.scope);
+          const scopedItems =
+            state.scope === 'andalucia'
+              ? allIndex
+              : allIndex.filter((m) => m.cpro === state.scope);
+
+          const isCustom = state.metric === 'custom';
+          const ind = getIndicatorById(state.metric);
+
+          if (isCustom) {
+            ctrlMetricDesc.textContent = 'Valores personalizados pegados desde CSV/Excel.';
+          } else {
+            ctrlMetricDesc.textContent = ind.description;
+          }
+
+          let detailMap: Map<string, MunicipioDetalle> | null = null;
+          if (!isCustom && ind.source === 'ieca') {
+            detailMap = await ensureProvinceDetails(state.scope);
+          }
+
+          let compositeMap: Map<string, number | null> | null = null;
+          if (!isCustom && ind.source === 'composite') {
+            compositeMap = computeCompositeValues(ind.id, scopedItems);
+          }
+
+          // Extraer valores brutos (aplicando filtro de población mínima)
+          const rawEntries = scopedItems.map((m) => {
+            if (state.minPob > 0 && m.pob < state.minPob) {
+              return { cod: m.cod, nombre: m.nombre, prov: m.prov, pob: m.pob, rawValue: null };
+            }
+            let val: number | null = null;
+            if (isCustom) {
+              val = customValues.has(m.cod) ? customValues.get(m.cod)! : null;
+            } else if (ind.source === 'composite') {
+              val = compositeMap?.get(m.cod) ?? null;
+            } else if (ind.source === 'ieca') {
+              val = ind.extract(m, detailMap?.get(m.cod));
+            } else {
+              val = ind.extract(m);
+            }
+            return { cod: m.cod, nombre: m.nombre, prov: m.prov, pob: m.pob, rawValue: val };
+          });
+
+          // Si modo brecha está activo, restar la media del ámbito
+          const validRaw = rawEntries
+            .map((e) => e.rawValue)
+            .filter((v): v is number => v !== null && Number.isFinite(v));
+          const rawMean = validRaw.length
+            ? validRaw.reduce((a, b) => a + b, 0) / validRaw.length
+            : 0;
+
+          const finalEntries = rawEntries.map((e) => ({
+            cod: e.cod,
+            nombre: e.nombre,
+            prov: e.prov,
+            pob: e.pob,
+            value:
+              e.rawValue === null
+                ? null
+                : state.diffMode
+                  ? Math.round((e.rawValue - rawMean) * 10) / 10
+                  : e.rawValue,
+          }));
+
+          latestRenderedRows = finalEntries;
+
+          const valueFormatter = (v: number): string => {
+            if (isCustom) return fmtDec1(v);
+            const formatted = ind.format(v);
+            if (state.diffMode && v > 0 && !formatted.startsWith('+')) {
+              return `+${formatted}`;
+            }
+            return formatted;
+          };
+
+          const colors = getPaletteColors(state.palette, state.reverse);
+
+          const validVals = finalEntries
+            .map((e) => e.value)
+            .filter((v): v is number => v !== null && Number.isFinite(v));
+
+          const visualMap = buildVisualMapConfig(
+            validVals,
+            state.scale,
+            colors,
+            valueFormatter,
+            state.ndColor
+          );
+
+          const scopeName = getScopeLabel(state.scope);
+          const defaultTitle = isCustom
+            ? `Datos personalizados · ${scopeName}`
+            : state.diffMode
+              ? `${ind.shortLabel} (diferencia vs. media) · ${scopeName}`
+              : `${ind.label} · ${scopeName}`;
+          const defaultSub = isCustom
+            ? 'DataMuni Andalucía · Datos importados por el usuario'
+            : `DataMuni Andalucía · ${ind.description}`;
+
+          const mapTitle = state.title.trim() || defaultTitle;
+          const mapSub = state.subtitle.trim() || defaultSub;
+
+          const codByName = new Map(scopedItems.map((m) => [m.nombre, m.cod]));
+          const metaByName = new Map(finalEntries.map((e) => [e.nombre, e]));
+
+          chart.hideLoading();
+          chart.setOption(
+            {
+              backgroundColor: '#FFFFFF',
+              title: {
+                text: mapTitle,
+                subtext: mapSub,
+                left: 16,
+                top: 14,
+                textStyle: {
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: '#0F172A',
+                  fontFamily: 'Inter, sans-serif',
+                },
+                subtextStyle: {
+                  fontSize: 11,
+                  color: '#64748B',
+                  fontFamily: 'Inter, sans-serif',
+                },
+              },
+              tooltip: {
+                trigger: 'item',
+                backgroundColor: 'rgba(15, 23, 42, 0.94)',
+                borderWidth: 0,
+                textStyle: { color: '#F8FAFC', fontSize: 12, fontFamily: 'Inter, sans-serif' },
+                formatter: (p: { name: string; value: number | null }) => {
+                  const meta = metaByName.get(p.name);
+                  const valStr =
+                    typeof p.value === 'number' && Number.isFinite(p.value)
+                      ? valueFormatter(p.value)
+                      : 'N/D (sin dato o filtrado)';
+                  const provStr = meta ? `${meta.prov} · ${fmtInt(meta.pob)} hab.` : '';
+                  return `<div style="min-width:150px">
+                    <div style="font-weight:700;margin-bottom:2px">${p.name}</div>
+                    <div style="font-size:11px;color:#94A3B8;margin-bottom:6px">${provStr}</div>
+                    <div style="font-size:13px;font-weight:700;color:#93C5FD">${valStr}</div>
+                  </div>`;
+                },
+              },
+              visualMap,
+              series: [
+                {
+                  name: mapTitle,
+                  type: 'map',
+                  map: mapKey,
+                  roam: true,
+                  aspectScale: 0.8,
+                  layoutCenter: ['50%', '55%'],
+                  layoutSize: '90%',
+                  emphasis: {
+                    label: { show: false },
+                    itemStyle: { areaColor: '#059669', borderColor: '#0F172A', borderWidth: 1.4 },
+                  },
+                  select: { disabled: true },
+                  itemStyle: {
+                    areaColor: state.ndColor,
+                    borderColor: '#FFFFFF',
+                    borderWidth: state.borderWidth,
+                  },
+                  data: finalEntries.map((e) => ({
+                    name: e.nombre,
+                    value: e.value,
+                  })),
+                },
+              ],
+            },
+            true
+          );
+
+          // Click en municipio -> abrir ficha
+          chart.off('click');
+          chart.on('click', (params: { name?: string }) => {
+            const cod = params.name ? codByName.get(params.name) : undefined;
+            if (cod) {
+              const target = `${normBase}municipio/${cod}/`;
+              if (state.embed) window.open(target, '_blank', 'noopener');
+              else window.location.href = target;
+            }
+          });
+
+          // Actualizar estadísticas en vivo
+          const stats = computeStats(finalEntries);
+          coveragePill.textContent = `${stats.withData}/${stats.total} municipios con dato`;
+          const scopeBadge = document.getElementById('stats-scope-label');
+          if (scopeBadge) scopeBadge.textContent = scopeName;
+
+          const setTxt = (id: string, txt: string) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+          };
+          setTxt('stat-min', stats.min !== null ? valueFormatter(stats.min) : 'N/D');
+          setTxt('stat-median', stats.median !== null ? valueFormatter(stats.median) : 'N/D');
+          setTxt('stat-mean', stats.mean !== null ? valueFormatter(stats.mean) : 'N/D');
+          setTxt('stat-max', stats.max !== null ? valueFormatter(stats.max) : 'N/D');
+          setTxt('stat-cov', `${stats.withData} / ${stats.total}`);
+
+          const renderRankList = (elId: string, rows: typeof stats.top5) => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (!rows.length) {
+              el.innerHTML = '<li class="text-slate-400">Sin datos disponibles</li>';
+              return;
+            }
+            el.innerHTML = rows
+              .map(
+                (r, idx) => `
+                <li class="flex items-center justify-between gap-2">
+                  <a href="${normBase}municipio/${r.cod}/" class="truncate text-slate-800 hover:text-brand hover:underline">
+                    <span class="mr-1.5 text-slate-400">${idx + 1}.</span>${r.nombre}
+                    <span class="ml-1 text-[10px] text-slate-400">(${r.prov})</span>
+                  </a>
+                  <span class="shrink-0 font-semibold text-slate-900">${valueFormatter(r.value)}</span>
+                </li>`
+              )
+              .join('');
+          };
+
+          renderRankList('stats-top5', stats.top5);
+          renderRankList('stats-bottom5', stats.bottom5);
+
+          // Sincronizar URL sin recargar
+          if (!state.embed) {
+            window.history.replaceState({}, '', serializeStateToUrl(state));
+          }
+        } catch (err) {
+          chart.hideLoading();
+          console.error('Error renderizando mapa:', err);
+        }
+      }
+
+      // Listeners de controles
+      ctrlScope.addEventListener('change', () => {
+        state.scope = ctrlScope.value;
+        renderMap();
+      });
+
+      ctrlMetric.addEventListener('change', () => {
+        state.metric = ctrlMetric.value;
+        if (state.metric !== 'custom') {
+          const ind = getIndicatorById(state.metric);
+          state.palette = ind.defaultPalette;
+          state.scale = ind.defaultScale;
+          state.reverse = false;
+        }
+        syncControlsFromState();
+        renderMap();
+      });
+
+      ctrlCsv.addEventListener('input', async () => {
+        const idx = await ensureIndex();
+        const parsed = parseCustomCsv(ctrlCsv.value, idx);
+        customValues = parsed.values;
+        ctrlCsvStatus.textContent =
+          parsed.matched > 0
+            ? `${parsed.matched} municipios cruzados${parsed.unmatched ? ` (${parsed.unmatched} sin coincidencia)` : ''}.`
+            : 'Pega líneas con formato codIne,valor o municipio,valor.';
+        if (state.metric === 'custom') renderMap();
+      });
+
+      ctrlScale.addEventListener('change', () => {
+        state.scale = ctrlScale.value as ScaleMode;
+        renderMap();
+      });
+
+      document.querySelectorAll<HTMLButtonElement>('.palette-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.palette = btn.dataset.palette as PaletteId;
+          syncControlsFromState();
+          renderMap();
+        });
+      });
+
+      ctrlReverse.addEventListener('change', () => {
+        state.reverse = ctrlReverse.checked;
+        renderMap();
+      });
+
+      ctrlDiff.addEventListener('change', () => {
+        state.diffMode = ctrlDiff.checked;
+        if (state.diffMode) {
+          state.scale = 'diverging';
+          state.palette = 'diverging';
+        } else if (state.metric !== 'custom') {
+          const ind = getIndicatorById(state.metric);
+          state.scale = ind.defaultScale;
+          state.palette = ind.defaultPalette;
+        }
+        syncControlsFromState();
+        renderMap();
+      });
+
+      ctrlMinPob.addEventListener('change', () => {
+        state.minPob = Number(ctrlMinPob.value) || 0;
+        renderMap();
+      });
+
+      let titleTimer: number | undefined;
+      const scheduleTitleRender = () => {
+        window.clearTimeout(titleTimer);
+        titleTimer = window.setTimeout(() => {
+          state.title = ctrlTitle.value;
+          state.subtitle = ctrlSubtitle.value;
+          renderMap();
+        }, 250);
+      };
+      ctrlTitle.addEventListener('input', scheduleTitleRender);
+      ctrlSubtitle.addEventListener('input', scheduleTitleRender);
+
+      ctrlBw.addEventListener('input', () => {
+        state.borderWidth = Number(ctrlBw.value);
+        ctrlBwVal.textContent = String(state.borderWidth);
+        renderMap();
+      });
+
+      // Acciones de barra superior
+      document.getElementById('btn-reset-zoom')?.addEventListener('click', () => {
+        chart.dispatchAction({ type: 'restore' });
+        renderMap();
+      });
+
+      const flashButton = (btn: HTMLElement, label: string) => {
+        const prev = btn.textContent;
+        btn.textContent = label;
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1700);
+      };
+
+      document.getElementById('btn-copy-link')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget as HTMLElement;
+        try {
+          await navigator.clipboard.writeText(serializeStateToUrl(state, false));
+          flashButton(btn, '¡Enlace copiado!');
+        } catch {
+          // ignore
+        }
+      });
+
+      document.getElementById('btn-copy-embed')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget as HTMLElement;
+        const embedUrl = serializeStateToUrl(state, true);
+        const snippet = `<iframe src="${embedUrl}" width="100%" height="600" style="border:1px solid #E2E8F0;border-radius:12px" loading="lazy"></iframe>`;
+        try {
+          await navigator.clipboard.writeText(snippet);
+          flashButton(btn, '¡Iframe copiado!');
+        } catch {
+          // ignore
+        }
+      });
+
+      document.getElementById('btn-export-png')?.addEventListener('click', () => {
+        const dataUrl = chart.getDataURL({
+          type: 'png',
+          pixelRatio: 2,
+          backgroundColor: '#FFFFFF',
+        });
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `datamuni-${state.scope}-${state.metric}.png`;
+        a.click();
+      });
+
+      document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+        const header = 'cod_ine,municipio,provincia,poblacion,valor\n';
+        const body = latestRenderedRows
+          .map(
+            (r) =>
+              `${r.cod},"${r.nombre.replace(/"/g, '""')}","${r.prov}",${r.pob},${r.value ?? ''}`
+          )
+          .join('\n');
+        const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `datamuni-${state.scope}-${state.metric}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      syncControlsFromState();
+      renderMap();
+    }
+  </script>
+</BaseLayout>

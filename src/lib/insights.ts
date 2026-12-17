@@ -17,6 +17,7 @@ export function generarClavesAutomaticas(
   medias: MediasReferencia,
 ): ClaveAutomatica[] {
   const claves: ClaveAutomatica[] = [];
+  const mediaProv = medias.provincias[muni.cpro] ?? medias.andalucia;
 
   // 1. Dinámica poblacional
   const serie = muni.seriePoblacion;
@@ -33,7 +34,7 @@ export function generarClavesAutomaticas(
       claves.push({
         etiqueta: "Demografía",
         titular: `Crece un ${formatDec1(varPeriodo, "%")} desde ${primero.anio}`,
-        detalle: `Suma ${formatInt(Math.abs(diffAbs))} habitantes en el periodo y ocupa el puesto #${muni.rankPob} de la provincia de Cádiz.`,
+        detalle: `Suma ${formatInt(Math.abs(diffAbs))} habitantes y ocupa el puesto #${muni.rankProv} de ${muni.prov}.`,
         tono: "positivo",
       });
     } else if (varPeriodo <= -2) {
@@ -47,7 +48,7 @@ export function generarClavesAutomaticas(
       claves.push({
         etiqueta: "Demografía",
         titular: `Población estable desde ${primero.anio} (${formatSignedPct(varPeriodo)})`,
-        detalle: `Se mantiene en ${formatInt(muni.pob)} habitantes, en el puesto #${muni.rankPob} provincial.`,
+        detalle: `Se mantiene en ${formatInt(muni.pob)} habitantes (#${muni.rankProv} en ${muni.prov}).`,
         tono: "neutro",
       });
     }
@@ -55,34 +56,34 @@ export function generarClavesAutomaticas(
     claves.push({
       etiqueta: "Demografía",
       titular: `${formatInt(muni.pob)} habitantes censados`,
-      detalle: `Puesto #${muni.rankPob} por población entre los ${medias.provincia.municipios} municipios de Cádiz.`,
+      detalle: `Puesto #${muni.rankProv} entre los ${mediaProv.municipios} municipios de ${muni.prov}.`,
       tono: "neutro",
     });
   }
 
   // 2. Renta frente a media provincial
-  if (muni.renta !== null && medias.provincia.renta !== null) {
-    const diff = muni.renta - medias.provincia.renta;
-    const pct = (diff / medias.provincia.renta) * 100;
+  if (muni.renta !== null && mediaProv.renta !== null) {
+    const diff = muni.renta - mediaProv.renta;
+    const pct = (diff / mediaProv.renta) * 100;
     if (pct >= 5) {
       claves.push({
         etiqueta: "Renta",
-        titular: `Renta neta un ${formatDec1(pct, "%")} superior a la media gaditana`,
-        detalle: `Alcanza ${formatEur(muni.renta)} por persona frente a los ${formatEur(medias.provincia.renta)} de la provincia.`,
+        titular: `Renta neta un ${formatDec1(pct, "%")} superior a la media de ${muni.prov}`,
+        detalle: `Alcanza ${formatEur(muni.renta)} por persona frente a ${formatEur(mediaProv.renta)} en la provincia.`,
         tono: "positivo",
       });
     } else if (pct <= -5) {
       claves.push({
         etiqueta: "Renta",
-        titular: `Renta neta un ${formatDec1(Math.abs(pct), "%")} por debajo de la media provincial`,
-        detalle: `Se sitúa en ${formatEur(muni.renta)} por persona (${formatEur(medias.provincia.renta)} en Cádiz).`,
+        titular: `Renta neta un ${formatDec1(Math.abs(pct), "%")} por debajo de la media de ${muni.prov}`,
+        detalle: `Se sitúa en ${formatEur(muni.renta)} por persona (${formatEur(mediaProv.renta)} en ${muni.prov}).`,
         tono: "alerta",
       });
     } else {
       claves.push({
         etiqueta: "Renta",
-        titular: `Renta alineada con la media provincial`,
-        detalle: `${formatEur(muni.renta)} por persona, muy próxima a la referencia de Cádiz (${formatEur(medias.provincia.renta)}).`,
+        titular: `Renta alineada con la media provincial de ${muni.prov}`,
+        detalle: `${formatEur(muni.renta)} por persona frente a ${formatEur(mediaProv.renta)} en la provincia.`,
         tono: "neutro",
       });
     }
@@ -96,48 +97,43 @@ export function generarClavesAutomaticas(
     });
   }
 
-  // 3. Estructura de edad / parque de viviendas
-  if (muni.edadMedia !== null && medias.provincia.edadMedia !== null) {
-    const diffEdad = muni.edadMedia - medias.provincia.edadMedia;
-    if (diffEdad <= -1.0) {
+  // 3. Paro (IECA) o estructura de edad
+  if (muni.tasaParo !== null && mediaProv.tasaParo !== null) {
+    const diffParo = muni.tasaParo - mediaProv.tasaParo;
+    if (diffParo <= -2.0) {
       claves.push({
-        etiqueta: "Estructura de edad",
-        titular: `Perfil más joven que la media provincial (${formatDec1(muni.edadMedia, " años")})`,
-        detalle: `${formatDec1(Math.abs(diffEdad), " años")} por debajo de la media de Cádiz (${formatDec1(medias.provincia.edadMedia, " años")}).`,
+        etiqueta: "Empleo",
+        titular: `Tasa de paro ${formatDec1(Math.abs(diffParo), " pp")} por debajo de la media de ${muni.prov}`,
+        detalle: `${formatDec1(muni.tasaParo, "%")} frente al ${formatDec1(mediaProv.tasaParo, "%")} provincial (IECA SIMA).`,
         tono: "positivo",
       });
-    } else if (diffEdad >= 1.5) {
+    } else if (diffParo >= 2.0) {
       claves.push({
-        etiqueta: "Estructura de edad",
-        titular: `Mayor envejecimiento que el conjunto de Cádiz (${formatDec1(muni.edadMedia, " años")})`,
-        detalle: `Supera en ${formatDec1(diffEdad, " años")} la edad media provincial (${formatDec1(medias.provincia.edadMedia, " años")}).`,
+        etiqueta: "Empleo",
+        titular: `Tasa de paro ${formatDec1(diffParo, " pp")} superior a la media de ${muni.prov}`,
+        detalle: `${formatDec1(muni.tasaParo, "%")} frente al ${formatDec1(mediaProv.tasaParo, "%")} provincial (IECA SIMA).`,
         tono: "alerta",
       });
-    } else if (muni.vivPrincipalesPct !== null) {
-      const noPrinc = 100 - muni.vivPrincipalesPct;
-      claves.push({
-        etiqueta: "Vivienda",
-        titular:
-          noPrinc >= 35
-            ? `Alto peso de segunda residencia o vivienda vacía (${formatDec1(noPrinc, "%")})`
-            : `${formatDec1(muni.vivPrincipalesPct, "%")} del parque son viviendas principales`,
-        detalle: `Edad media de ${formatDec1(muni.edadMedia, " años")}, en línea con la provincia (${formatDec1(medias.provincia.edadMedia, " años")}).`,
-        tono: "neutro",
-      });
-    } else {
+    } else if (muni.edadMedia !== null && mediaProv.edadMedia !== null) {
+      const diffEdad = muni.edadMedia - mediaProv.edadMedia;
       claves.push({
         etiqueta: "Estructura de edad",
-        titular: `Edad media de ${formatDec1(muni.edadMedia, " años")}`,
-        detalle: `En línea con la media provincial de Cádiz (${formatDec1(medias.provincia.edadMedia, " años")}).`,
-        tono: "neutro",
+        titular:
+          diffEdad <= -1.0
+            ? `Perfil más joven que la media de ${muni.prov} (${formatDec1(muni.edadMedia, " años")})`
+            : diffEdad >= 1.5
+              ? `Mayor envejecimiento que la media de ${muni.prov} (${formatDec1(muni.edadMedia, " años")})`
+              : `Paro (${formatDec1(muni.tasaParo, "%")}) y edad (${formatDec1(muni.edadMedia, " a.")}) en línea provincial`,
+        detalle: `Media de ${muni.prov}: ${formatDec1(mediaProv.edadMedia, " años")} y ${formatDec1(mediaProv.tasaParo, "%")} de paro.`,
+        tono:
+          diffEdad <= -1.0 ? "positivo" : diffEdad >= 1.5 ? "alerta" : "neutro",
       });
     }
   } else {
     claves.push({
-      etiqueta: "Vivienda",
-      titular: `Vivienda principal: ${formatDec1(muni.vivPrincipalesPct, "%")}`,
-      detalle:
-        "Indicador calculado a partir del Censo de Población y Viviendas del INE.",
+      etiqueta: "Estructura de edad",
+      titular: `Edad media de ${formatDec1(muni.edadMedia, " años")}`,
+      detalle: `Referencia de ${muni.prov}: ${formatDec1(mediaProv.edadMedia, " años")}.`,
       tono: "neutro",
     });
   }
@@ -150,11 +146,6 @@ export interface MunicipioGemelo {
   similitudPct: number;
 }
 
-/**
- * Calcula los N municipios más parecidos dentro del índice mediante distancia
- * euclidiana normalizada (z-score / min-max) sobre indicadores numéricos disponibles.
- * Ignora automáticamente dimensiones nulas para no penalizar municipios con secreto estadístico.
- */
 export function calcularMunicipiosGemelos(
   objetivo: MunicipioIndexItem,
   indice: MunicipioIndexItem[],

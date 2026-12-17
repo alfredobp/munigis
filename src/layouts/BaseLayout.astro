@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css';
-import { compararUrl, withBase } from '../lib/url';
+import { compararUrl, mapaUrl, withBase } from '../lib/url';
 
 interface Props {
   title: string;
@@ -9,12 +9,13 @@ interface Props {
 
 const {
   title,
-  description = 'Portal estadístico municipal de la provincia de Cádiz con datos oficiales del INE y Eurostat GISCO.',
+  description = 'Portal estadístico municipal de Andalucía con datos oficiales del INE, IECA (SIMA) y Eurostat GISCO.',
 } = Astro.props;
 
 const base = import.meta.env.BASE_URL;
 const homeHref = withBase('', base);
-const compareHref = compararUrl('11032', '11027', base);
+const compareHref = compararUrl('41091', '29067', base);
+const mapHref = mapaUrl(undefined, base);
 const indexJsonUrl = withBase('data/index-municipios.json', base);
 ---
 
@@ -31,35 +32,38 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
       rel="stylesheet"
     />
   </head>
   <body class="bg-surface text-slate-900">
-    <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header class="sticky top-0 z-40 border-b border-outline-variant bg-white/95 backdrop-blur">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <a href={homeHref} class="flex shrink-0 items-center gap-2.5 group">
           <span
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs transition group-hover:bg-brand-dark"
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white shadow-xs transition group-hover:bg-brand-dark"
+            aria-hidden="true"
           >
-            DM
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M3 14.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2ZM8 9.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-7ZM13 4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-12Z" />
+            </svg>
           </span>
-          <div class="leading-tight">
-            <span class="block text-sm font-bold tracking-tight text-slate-900">DataMuni</span>
-            <span class="block text-[11px] font-medium text-slate-500">Provincia de Cádiz</span>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-base font-bold tracking-tight text-slate-900">DataMuni</span>
+            <span class="text-xs font-semibold text-brand">Andalucía</span>
           </div>
         </a>
 
         <div
-          class="relative flex-1 max-w-md"
+          class="relative flex-1 max-w-lg"
           id="global-search-root"
           data-index-url={indexJsonUrl}
           data-base-url={base}
         >
-          <label for="global-search-input" class="sr-only">Buscar municipio de Cádiz</label>
+          <label for="global-search-input" class="sr-only">Buscar municipio de Andalucía</label>
           <div class="relative">
             <svg
-              class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
@@ -74,21 +78,35 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
               id="global-search-input"
               type="search"
               autocomplete="off"
-              placeholder="Buscar municipio o código INE (ej. Sanlúcar, 11032)..."
-              class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15"
+              placeholder="Buscar entre los 785 municipios de Andalucía... Ej: Sanlúcar, Marbella, 41091..."
+              class="w-full rounded-lg border border-outline-variant bg-surface-muted py-2 pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15"
             />
           </div>
           <ul
             id="global-search-results"
             role="listbox"
-            class="hidden absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg z-50"
+            class="hidden absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-outline-variant bg-white py-1 shadow-lg z-50"
           ></ul>
         </div>
 
         <nav class="flex shrink-0 items-center gap-2">
           <a
+            href={mapHref}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand sm:text-sm"
+          >
+            <svg class="h-4 w-4 text-brand" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M8.157 2.176a1.5 1.5 0 0 0-1.147 0l-4.084 1.69A1.5 1.5 0 0 0 2 5.25v10.877a1.5 1.5 0 0 0 2.074 1.386l3.51-1.452 4.26 1.762a1.5 1.5 0 0 0 1.146 0l4.083-1.69A1.5 1.5 0 0 0 18 14.75V3.872a1.5 1.5 0 0 0-2.073-1.386l-3.51 1.452-4.26-1.762ZM7.58 5a.75.75 0 0 1 .75.75v6.5a.75.75 0 0 1-1.5 0v-6.5A.75.75 0 0 1 7.58 5Zm5.59 2.75a.75.75 0 0 0-1.5 0v6.5a.75.75 0 0 0 1.5 0v-6.5Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span class="hidden sm:inline">Editor de mapas</span>
+            <span class="sm:hidden">Mapa</span>
+          </a>
+          <a
             href={compareHref}
-            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand/40 hover:text-brand sm:text-sm"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-brand-dark sm:text-sm"
           >
             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path
@@ -98,21 +116,27 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
             <span class="hidden sm:inline">Comparar municipios</span>
             <span class="sm:hidden">Comparar</span>
           </a>
+          <a
+            href={homeHref}
+            class="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-outline hover:bg-surface-muted sm:text-sm"
+          >
+            Directorio
+          </a>
         </nav>
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-7">
       <slot />
     </main>
 
-    <footer class="mt-12 border-t border-slate-200 bg-white">
+    <footer class="mt-12 border-t border-outline-variant bg-white">
       <div
-        class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+        class="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6"
       >
         <p>
-          <strong class="font-semibold text-slate-700">DataMuni · Cádiz</strong> — Portal estático de
-          datos abiertos municipales.
+          <strong class="font-semibold text-slate-700">DataMuni · Andalucía</strong> — Portal estático
+          de datos abiertos municipales (8 provincias).
         </p>
         <p>
           Fuentes oficiales:
@@ -150,6 +174,7 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
       interface IndexItem {
         cod: string;
         nombre: string;
+        prov: string;
         pob: number;
         rankPob: number;
       }
@@ -187,22 +212,23 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
 
         function scoreMatch(item: IndexItem, q: string): number {
           const name = normalize(item.nombre);
-          if (item.cod === q) return 1000;
-          if (item.cod.startsWith(q)) return 900;
-          if (name.startsWith(q)) return 800 - item.rankPob;
-          if (name.includes(q)) return 500 - item.rankPob;
-          // Fuzzy subsequence check
+          const prov = normalize(item.prov);
+          if (item.cod === q) return 2000;
+          if (item.cod.startsWith(q)) return 1800;
+          if (name.startsWith(q)) return 1500 - item.rankPob;
+          if (name.includes(q)) return 1000 - item.rankPob;
+          if (prov.startsWith(q)) return 600 - item.rankPob;
           let qi = 0;
           for (let i = 0; i < name.length && qi < q.length; i++) {
             if (name[i] === q[qi]) qi++;
           }
-          return qi === q.length ? 200 - item.rankPob : 0;
+          return qi === q.length ? 300 - item.rankPob : 0;
         }
 
         function renderList() {
           if (!currentMatches.length) {
             listEl.innerHTML =
-              '<li class="px-3.5 py-2.5 text-xs text-slate-500">No se encontraron municipios en Cádiz.</li>';
+              '<li class="px-3.5 py-2.5 text-xs text-slate-500">No se encontraron municipios en Andalucía.</li>';
             listEl.classList.remove('hidden');
             return;
           }
@@ -213,15 +239,16 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
               <li>
                 <a
                   href="${normBase}municipio/${m.cod}/"
-                  class="flex items-center justify-between px-3.5 py-2 text-sm transition ${
-                    i === activeIdx ? 'bg-blue-50 text-brand' : 'text-slate-700 hover:bg-slate-50'
+                  class="flex items-center justify-between gap-2 px-3.5 py-2 text-sm transition ${
+                    i === activeIdx ? 'bg-brand-soft text-brand' : 'text-slate-700 hover:bg-surface-muted'
                   }"
                 >
-                  <div>
+                  <div class="min-w-0 truncate">
                     <span class="font-medium">${m.nombre}</span>
-                    <span class="ml-2 text-xs text-slate-400 tabular-nums">${m.cod}</span>
+                    <span class="ml-1.5 text-xs text-slate-400">${m.prov}</span>
+                    <span class="ml-1.5 font-mono text-[11px] text-slate-400">${m.cod}</span>
                   </div>
-                  <span class="text-xs text-slate-500 tabular-nums">${intFmt.format(m.pob)} hab.</span>
+                  <span class="shrink-0 text-xs text-slate-500 tabular-nums">${intFmt.format(m.pob)} hab.</span>
                 </a>
               </li>`
             )
@@ -233,13 +260,13 @@ const indexJsonUrl = withBase('data/index-municipios.json', base);
           const data = await ensureIndex();
           const q = normalize(inputEl.value);
           if (!q) {
-            currentMatches = data.slice(0, 8);
+            currentMatches = data.slice(0, 10);
           } else {
             currentMatches = data
               .map((item) => ({ item, score: scoreMatch(item, q) }))
               .filter((x) => x.score > 0)
               .sort((a, b) => b.score - a.score)
-              .slice(0, 10)
+              .slice(0, 12)
               .map((x) => x.item);
           }
           activeIdx = currentMatches.length ? 0 : -1;
